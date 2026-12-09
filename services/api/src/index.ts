@@ -8,6 +8,18 @@ export { Recorder } from './recorder';
 
 type Stub = ReturnType<typeof recorderStub> | ReturnType<typeof pusherStub>;
 
+/**
+ * Reads the website may make from the browser. They are public and need no session; a browser
+ * cannot attach a session token cross-origin without a preflight, which this API never answers.
+ */
+const PUBLIC_READS = new Set(['/v1/class/current', '/v1/leaderboard', '/v1/sources', '/v1/health']);
+
+function withCors(res: Response): Response {
+  const out = new Response(res.body, res);
+  out.headers.set('access-control-allow-origin', '*');
+  return out;
+}
+
 async function statusOf(stub: Stub): Promise<unknown> {
   try {
     return await (await stub.fetch('https://object/status')).json();
@@ -21,10 +33,11 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/admin/')) return handleAdmin(request, env, url);
     if (url.pathname.startsWith('/v1/')) {
-      return handleApi(request, env, url, async () => ({
+      const res = await handleApi(request, env, url, async () => ({
         recorder: await statusOf(recorderStub(env)),
         pusher: await statusOf(pusherStub(env)),
       }));
+      return request.method === 'GET' && PUBLIC_READS.has(url.pathname) ? withCors(res) : res;
     }
     if (request.method === 'GET') {
       const page = legalResponse(url.pathname);

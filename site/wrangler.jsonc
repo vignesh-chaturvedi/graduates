@@ -1,0 +1,9 @@
+{
+  // The landing page: static files only, no Worker script and no bindings.
+  "$schema": "../services/api/node_modules/wrangler/config-schema.json",
+  "name": "graduates",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./public" }
+}

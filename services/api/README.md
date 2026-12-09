@@ -122,7 +122,7 @@ npm run db:migrate:local && npm run dev    # then open /v1/health
 | `DELETE /v1/push` | Session | Turns push off and drops anything still queued |
 | `POST /v1/push/test` | Session | Sends one push now; at most one every 30 seconds |
 
-Sessions travel as `Authorization: Bearer <token>`. Response types are in `packages/shared/src/api.ts`.
+Sessions travel as `Authorization: Bearer <token>`. Response types are in `packages/shared/src/api.ts`. The public reads the website makes from the browser (`GET /v1/class/current`, `/v1/leaderboard`, `/v1/sources` and `/v1/health`) carry `Access-Control-Allow-Origin: *`; nothing else does, and the API answers no preflight, so a browser can never send a session token cross-origin.
 
 Admin routes need `Authorization: Bearer <ADMIN_TOKEN>`: `GET /admin/probe?path=/onchain/...` (CoinGecko through the Worker's key), `GET /admin/slate/preview?class=N&at=T0` (dry run), `POST /admin/class/:id/rebuild`, `POST /admin/class/:id/resettle`, `POST /admin/token/:mint/hide`, `GET /admin/evaluate?mint=...` (one graduate's outcome so far), `POST /admin/jobs/run?job=classes|practice|chain|seals|push` (`push` takes `&at=<unix>` to run the queue as of another time), `GET /admin/rpc` (the Solana RPC's host and health) , `POST /admin/recorder/restart` and `POST /admin/pusher/restart` (pick up changed secrets), `GET /admin/seeker/inspect?wallet=...` (what mainnet says about any wallet, read only) and `POST /admin/seeker/release?mint=...` (frees a Genesis Token's claim).
 

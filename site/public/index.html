@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graduates: will it survive its first day?</title>
+<meta name="description" content="A free game for Solana phones. Every 12 hours, five tokens graduate from a launchpad. Call each one Survive or Rug, lock your calls with your wallet, and get the result 24 hours later, settled by CoinGecko data.">
+<meta name="theme-color" content="#0B0D17">
+<link rel="icon" href="/img/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icon-512.png">
+<link rel="preload" href="/fonts/Fraunces-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Graduates: will it survive its first day?">
+<meta property="og:description" content="Call five fresh Solana graduates Survive or Rug. Results in 24 hours, settled by CoinGecko data.">
+<meta property="og:image" content="/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script src="/site.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="Graduates home">
+    <img src="/img/mark.svg" alt="" width="40" height="40">
+    <span>Graduates</span>
+  </a>
+  <nav aria-label="Sections">
+    <a href="#how">How it works</a>
+    <a href="#house">The House</a>
+    <a href="#seeker">Seeker league</a>
+    <a href="https://github.com/vignesh-chaturvedi/graduates">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">A free game for Solana Seeker</p>
+      <h1>Will it survive its first day?</h1>
+      <p class="lede">Every 12 hours, five tokens graduate from a Solana launchpad into a real pool. Call each one Survive or Rug, lock your calls with a free wallet signature, and see who was right 24 hours later.</p>
+      <p class="live" id="live" aria-live="polite">A new class opens at 01:00 and 13:00 UTC.</p>
+      <div class="ctas">
+        <span class="badge">Coming to the Solana dApp Store</span>
+        <a class="button ghost" href="https://github.com/vignesh-chaturvedi/graduates">Read the code</a>
+      </div>
+    </div>
+    <figure class="phone">
+      <img src="/img/deck.webp" alt="A Graduates card: the token XDC NET with its House call, GT Score, liquidity, holders and first-hour trading, above Rug and Survive buttons" width="720" height="987">
+    </figure>
+  </section>
+
+  <section id="how" class="steps" aria-labelledby="how-title">
+    <h2 id="how-title">How a class works</h2>
+    <ol>
+      <li>
+        <span class="num">1</span>
+        <h3>Read the evidence</h3>
+        <p>Each card freezes CoinGecko onchain data the moment the class opens: GT Score, holders and the top-10 share, developer holdings, liquidity and the first hour of trading.</p>
+      </li>
+      <li>
+        <span class="num">2</span>
+        <h3>Call and lock</h3>
+        <p>Swipe Survive or Rug on all five, then lock them with one signed message. No transaction and no fee. Calls in the first 30 minutes earn x1.5.</p>
+      </li>
+      <li>
+        <span class="num">3</span>
+        <h3>Results day</h3>
+        <p>24 hours after the class opens, CoinGecko prices and liquidity events settle every card. <strong class="rug">Rug</strong> means the price fell to 20% of where it started, or half the liquidity was pulled. <strong class="gold">Moon</strong> means it ended at 2x or more.</p>
+      </li>
+    </ol>
+    <div class="shots">
+      <figure>
+        <img src="/img/lock.webp" alt="Your five calls next to the House's, with the Sign in and lock button" width="720" height="720" loading="lazy">
+        <figcaption>Your calls against the House, locked with one signature.</figcaption>
+      </figure>
+      <figure>
+        <img src="/img/results.webp" alt="A class waiting for results, with your calls and links to the slate and your seal on Solana" width="720" height="827" loading="lazy">
+        <figcaption>Every class is committed on Solana, and so is your seal.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="house" class="split" aria-labelledby="house-title">
+    <div>
+      <h2 id="house-title">Play the House</h2>
+      <p>The House is a simple rule: it calls Survive when a token's GT Score is 75 or more, and Rug when it is lower. Beat it.</p>
+      <p>A correct call is 100 points, plus 50 for every one the House got wrong, plus 200 for five of five. Then the early-call multiplier, and 10 points for each day of your streak.</p>
+    </div>
+    <div>
+      <h2>Proof on Solana</h2>
+      <p>When a class opens, a Solana program commits its five tokens. When it settles, the outcomes go on chain too. Seal your own calls and anyone can check you made them before the results were in.</p>
+      <p><a href="https://explorer.solana.com/address/HiSGzWS9xzccUCWNtL1AXoLNepDuqd5Xb6CToEqbjXgs?cluster=devnet">See the program on Solana Explorer</a></p>
+    </div>
+  </section>
+
+  <section id="seeker" class="split" aria-labelledby="seeker-title">
+    <div>
+      <h2 id="seeker-title">The Seeker league</h2>
+      <p>Every Seeker Genesis Token is one entry in the Seeker league, checked on mainnet by our server. Your .skr name shows on the boards, which rank every class, every week and the whole season.</p>
+    </div>
+    <div>
+      <h2>Practice, not advice</h2>
+      <p>Graduates is a free game. Nothing is bought, sold or wagered in it, and nothing in it is financial advice. New tokens are extremely risky. Most don't last the day, which is the whole point of the game.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="bottom">
+  <p class="credit">Market data <a href="https://www.coingecko.com/en/api/">Powered by Coingecko API</a>. Onchain data from <a href="https://www.geckoterminal.com">GeckoTerminal</a>. Survive, Rug, Moon and the House are Graduates' own rules applied to that data.</p>
+  <p>Graduates is independent and not endorsed by CoinGecko, Solana Mobile or the Solana Foundation.</p>
+  <p class="links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/vignesh-chaturvedi/graduates">GitHub</a></p>
+</footer>
+</body>
+</html>

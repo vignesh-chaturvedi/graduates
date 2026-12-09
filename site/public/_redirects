@@ -1,0 +1,3 @@
+# The privacy policy and terms are served by the API from the same text the app shows.
+/privacy https://graduates-api.vigneshchaturvedi.workers.dev/privacy 301
+/terms https://graduates-api.vigneshchaturvedi.workers.dev/terms 301

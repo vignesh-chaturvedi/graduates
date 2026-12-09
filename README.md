@@ -16,6 +16,7 @@ Status: in development. The graduation recorder, the class engine, boards, push 
 | `services/api` | A Cloudflare Worker with D1 and a Durable Object. It records every Solana launchpad graduation from CoinGecko's OnchainNewToken stream, builds, opens and settles the classes, settles practice cards, ranks the boards, sends push notifications through Expo, checks Seeker Genesis Tokens and .skr names on mainnet, and serves sign-in, locks and seals to the app. See [services/api/README.md](services/api/README.md). |
 | `packages/shared` | The game's rules, signed message formats, ledger layouts and API types, used by the Worker and the app. See [packages/shared/README.md](packages/shared/README.md). |
 | `programs/ledger` | `graduates_ledger`, a Pinocchio program on devnet: each class's slate hash and outcomes, and one seal per player per class. See [programs/ledger/README.md](programs/ledger/README.md). |
+| `site` | The landing page, [graduates.vigneshchaturvedi.workers.dev](https://graduates.vigneshchaturvedi.workers.dev): static files on Cloudflare, with a live line for the open class. See [site/README.md](site/README.md). |
 | `brand` | Logo, app icon, wordmarks and the brand guide ([brand.md](brand.md)) |
 
 ## On chain
