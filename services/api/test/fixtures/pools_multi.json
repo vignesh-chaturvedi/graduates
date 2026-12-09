@@ -1,0 +1,105 @@
+{
+ "data": [
+  {
+   "id": "solana_FUgUkCjsXfe7nsJNur6r5P2caPQziYaVPkkK8mtE6g9g",
+   "type": "pool",
+   "attributes": {
+    "base_token_price_usd": "0.0000000244259767436332070655018170284745700411001593032334274329288968",
+    "base_token_price_native_currency": "0.000000000307151093505834",
+    "quote_token_price_usd": "60.188932691295487514572133337081011599113584632",
+    "quote_token_price_native_currency": "1.0",
+    "base_token_price_quote_token": "0.0000000003071510935",
+    "quote_token_price_base_token": "3255726647.70932",
+    "address": "FUgUkCjsXfe7nsJNur6r5P2caPQziYaVPkkK8mtE6g9g",
+    "name": "DOGTWT / SOL",
+    "pool_name": "DOGTWT / SOL",
+    "pool_fee_percentage": null,
+    "pool_created_at": "2026-12-09T08:03:59Z",
+    "fdv_usd": "17.35236439",
+    "market_cap_usd": null,
+    "price_change_percentage": {
+     "m5": "-99.947",
+     "m15": "-99.947",
+     "m30": "-99.947",
+     "h1": "-99.947",
+     "h6": "-99.947",
+     "h24": "-99.947"
+    },
+    "transactions": {
+     "m5": {
+      "buys": 66,
+      "sells": 32,
+      "buyers": 63,
+      "sellers": 31,
+      "unique_traders": 64
+     },
+     "m15": {
+      "buys": 66,
+      "sells": 32,
+      "buyers": 63,
+      "sellers": 31,
+      "unique_traders": 64
+     },
+     "m30": {
+      "buys": 66,
+      "sells": 32,
+      "buyers": 63,
+      "sellers": 31,
+      "unique_traders": 64
+     },
+     "h1": {
+      "buys": 66,
+      "sells": 32,
+      "buyers": 63,
+      "sellers": 31,
+      "unique_traders": 64
+     },
+     "h6": {
+      "buys": 66,
+      "sells": 32,
+      "buyers": 63,
+      "sellers": 31,
+      "unique_traders": 64
+     },
+     "h24": {
+      "buys": 66,
+      "sells": 32,
+      "buyers": 63,
+      "sellers": 31,
+      "unique_traders": 64
+     }
+    },
+    "volume_usd": {
+     "m5": "7166.7690681958",
+     "m15": "7166.7690681958",
+     "m30": "7166.7690681958",
+     "h1": "7166.7690681958",
+     "h6": "7166.7690681958",
+     "h24": "7166.7690681958"
+    },
+    "reserve_in_usd": "0.00005012910927",
+    "locked_liquidity_percentage": null
+   },
+   "relationships": {
+    "base_token": {
+     "data": {
+      "id": "solana_EV71rJXbLJyL13TrJ1bFPNbmdPgf8TNWsuconba2ZeBS",
+      "type": "token"
+     }
+    },
+    "quote_token": {
+     "data": {
+      "id": "solana_So11111111111111111111111111111111111111112",
+      "type": "token"
+     }
+    },
+    "dex": {
+     "data": {
+      "id": "pumpswap",
+      "type": "dex"
+     }
+    }
+   }
+  }
+ ]
+}

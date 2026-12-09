@@ -11,6 +11,11 @@ node_modules/
 fcm-service-account*.json
 .secrets/
 
+# Cloudflare local state and local secrets
+.wrangler/
+.dev.vars
+.dev.vars.*
+
 # Expo and build outputs
 .expo/
 dist/

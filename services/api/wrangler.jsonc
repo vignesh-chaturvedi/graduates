@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "graduates-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "graduates",
+      "database_id": "24577971-d591-466b-bfb1-820e6acdef18",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "RECORDER", "class_name": "Recorder" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Recorder"] }],
+  // The Recorder Durable Object runs its own 30-second alarm loop.
+  // This cron only wakes it if it was ever evicted.
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": { "DAILY_CREDIT_CAP": "3000" }
+}

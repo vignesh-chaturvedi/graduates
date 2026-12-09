@@ -1,0 +1,63 @@
+{
+ "graduated": {
+  "c": "G4",
+  "ty": "launchpad_graduated",
+  "n": "solana",
+  "ta": "3Py1u2FKYbscebH4S4nGPKb3CD25NvfhpYNiNZReNQVi",
+  "tn": "0xB00B5",
+  "tsy": "0xB00B5",
+  "pa": "Hw5TXSpFuoqFt8yzyh39gFmivHYr5JjYzkrxk5Zfxjp",
+  "fpa": "BcpAmGwh7cbTpEUipQR9MBMwpoGETVAAeZVk3uvStaV7",
+  "t": 1796616848
+ },
+ "graduatedNoPool": {
+  "c": "G4",
+  "ty": "launchpad_graduated",
+  "n": "solana",
+  "ta": "So1anaMintWithoutPoolYet1111111111111111111",
+  "tn": null,
+  "tsy": null,
+  "pa": null,
+  "fpa": "BcpAmGwh7cbTpEUipQR9MBMwpoGETVAAeZVk3uvStaV7",
+  "t": 1796616900
+ },
+ "launchpadNew": {
+  "c": "G4",
+  "ty": "launchpad_new",
+  "n": "solana",
+  "ta": "3Qr2PLuK7tQpJ973RB25keVqNVv4iFRPyBq8ms6Cpump",
+  "tn": "GIGACAT",
+  "tsy": "GIGACAT",
+  "pa": "DHjyhGJXGUsfaW2gLmr2c4Tadg9TAkv7wqYsZaicU1nA",
+  "fpa": null,
+  "t": 1796616643
+ },
+ "dexNewBase": {
+  "c": "G4",
+  "ty": "dex_new",
+  "n": "base",
+  "ta": "0x403b0f366dbb8dee6c13e8b8762378fae2f1a325",
+  "tn": "World Bitcoin Reserve",
+  "tsy": "WBR",
+  "pa": "0xa2c2e356edeeab0b2a953d472a059875cdd0fed4da95fb65c604577221d09d29",
+  "fpa": null,
+  "t": 1796616795
+ },
+ "established": {
+  "code": 3000,
+  "message": "Connection established",
+  "uuid": "session"
+ },
+ "welcome": {
+  "type": "welcome",
+  "sid": "session"
+ },
+ "confirm": {
+  "type": "confirm_subscription",
+  "identifier": "{\"channel\":\"OnchainNewToken\"}"
+ },
+ "subscribed": {
+  "code": 2000,
+  "message": "Subscription successful for solana"
+ }
+}
