@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchSeal } from '../src/chain';
+import { fillPushText } from '../src/push';
 import { SEAL_LAYOUT, base58Encode, toHex } from '../src/shared';
 
 const player = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
@@ -46,5 +47,19 @@ describe('matchSeal', () => {
       status: 'mismatch',
       reason: 'not a seal account',
     });
+  });
+});
+
+describe('push text', () => {
+  const C6 = 1_796_907_600 + 5 * 43_200; // class 6 opens
+  it('promises x1.5 only inside the early window', () => {
+    expect(fillPushText('Five new graduates. {open}', 6, C6 + 60)).toBe('Five new graduates. Call it in the first 30 minutes for x1.5.');
+    expect(fillPushText('Five new graduates. {open}', 6, C6 + 90 * 60)).toBe('Five new graduates. It takes calls for another 11 hours.');
+  });
+
+  it('says how long is left when the push goes out', () => {
+    expect(fillPushText('Class 6 locks in {left}', 6, C6 + 6 * 3600)).toBe('Class 6 locks in 6 hours');
+    expect(fillPushText('Class 6 locks in {left}', 6, C6 + 11 * 3600 + 20 * 60)).toBe('Class 6 locks in 1 hour');
+    expect(fillPushText('No placeholders.', 6, C6)).toBe('No placeholders.');
   });
 });

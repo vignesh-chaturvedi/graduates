@@ -2,6 +2,9 @@ import { Stack } from 'expo-router/stack'
 
 import { colors, fonts } from '@/theme/brand'
 
+/** A deep link to a page of this tab still has the tab's first screen beneath it, so back works. */
+export const unstable_settings = { initialRouteName: 'index' }
+
 export default function MeLayout() {
   return (
     <Stack

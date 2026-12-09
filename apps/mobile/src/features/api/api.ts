@@ -2,12 +2,18 @@
 // every figure comes from this API, which reads CoinGecko on a fixed schedule.
 
 import type {
+  BoardPeriod,
   ClassView,
   CurrentClassResponse,
+  League,
+  LeaderboardResponse,
   LockResponse,
   MyLock,
   NonceResponse,
   PracticeResponse,
+  PushRegisterBody,
+  PushSettings,
+  PushTestResponse,
   SessionResponse,
 } from '@graduates/shared'
 import { useStore } from '@nanostores/react'
@@ -59,7 +65,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+async function request<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const session = $session.get()
   const headers: Record<string, string> = { accept: 'application/json' }
   if (body !== undefined) headers['content-type'] = 'application/json'
@@ -122,6 +128,15 @@ export const api = {
     request<LockResponse>('POST', `/v1/class/${id}/lock`, body),
   seal: (id: number, body: { signature?: string }) => request<SealResponse>('POST', `/v1/class/${id}/seal`, body),
   drip: () => request<DripResponse>('POST', '/v1/drip', {}),
+  leaderboard: (q: { league: League; period: BoardPeriod; ref?: number | null }) => {
+    const ref = q.ref === null || q.ref === undefined ? '' : `&${q.period === 'class' ? 'class' : 'week'}=${q.ref}`
+    return request<LeaderboardResponse>('GET', `/v1/leaderboard?league=${q.league}&period=${q.period}${ref}`)
+  },
+  push: () => request<PushSettings>('GET', '/v1/push'),
+  pushRegister: (body: PushRegisterBody) => request<PushSettings>('POST', '/v1/push/register', body),
+  pushSettings: (body: Omit<PushRegisterBody, 'token'>) => request<PushSettings>('POST', '/v1/push/settings', body),
+  pushOff: () => request<PushSettings>('DELETE', '/v1/push'),
+  pushTest: () => request<PushTestResponse>('POST', '/v1/push/test', {}),
 }
 
 /** Plain words for errors from the API, the wallet or the network. */

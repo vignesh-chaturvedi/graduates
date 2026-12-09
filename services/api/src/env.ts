@@ -1,8 +1,10 @@
+import type { Pusher } from './pusher';
 import type { Recorder } from './recorder';
 
 export interface Env {
   DB: D1Database;
   RECORDER: DurableObjectNamespace<Recorder>;
+  PUSHER: DurableObjectNamespace<Pusher>;
   /** Set with `wrangler secret put COINGECKO_API_KEY`. Never commit it. */
   COINGECKO_API_KEY?: string;
   DAILY_CREDIT_CAP?: string;
@@ -17,12 +19,16 @@ export interface Env {
   SOLANA_RPC_URL?: string;
   /** Overrides the domain expected in sign-in messages (default "graduates"). */
   SIGN_IN_DOMAIN?: string;
+  /** An Expo access token, needed once enhanced push security is on for the project. */
+  EXPO_ACCESS_TOKEN?: string;
   /** This Worker version's id and upload time. */
   CF_VERSION_METADATA?: WorkerVersionMetadata;
 }
 
 /** The single Recorder Durable Object. */
 export const recorderStub = (env: Env) => env.RECORDER.get(env.RECORDER.idFromName('recorder'));
+/** The single Pusher Durable Object. */
+export const pusherStub = (env: Env) => env.PUSHER.get(env.PUSHER.idFromName('pusher'));
 
 export const nowSec = (): number => Math.floor(Date.now() / 1000);
 

@@ -14,6 +14,7 @@ import { useCurrentClass, useLock, useSeal, useSignIn } from '@/features/game/da
 import { duration, localTime, utcTime } from '@/features/game/format'
 import { callWord, type DeckCard } from '@/features/game/ui/evidence-card'
 import { SwipeDeck } from '@/features/game/ui/swipe-deck'
+import { PushPrompt } from '@/features/push/push-prompt'
 import {
   Attribution,
   Body,
@@ -296,6 +297,7 @@ function LockedPanel({ cls, lock }: { cls: ClassView; lock: MyLock }) {
           Results at {localTime(cls.settlesAt)} your time ({utcTime(cls.settlesAt)}).
         </Muted>
       </Panel>
+      <PushPrompt />
       <Panel>
         <Label>Seal on Solana (optional)</Label>
         {sealed ? (

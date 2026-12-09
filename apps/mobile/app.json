@@ -71,7 +71,14 @@
           ]
         }
       ],
-      "expo-notifications"
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#3557FF",
+          "defaultChannel": "general"
+        }
+      ]
     ],
     "scheme": "graduates",
     "slug": "graduates",

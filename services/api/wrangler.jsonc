@@ -17,11 +17,17 @@
     }
   ],
   "durable_objects": {
-    "bindings": [{ "name": "RECORDER", "class_name": "Recorder" }]
+    "bindings": [
+      { "name": "RECORDER", "class_name": "Recorder" },
+      { "name": "PUSHER", "class_name": "Pusher" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Recorder"] }],
-  // The Recorder Durable Object runs its own 30-second alarm loop.
-  // This cron only wakes it if it was ever evicted.
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Recorder"] },
+    { "tag": "v2", "new_sqlite_classes": ["Pusher"] }
+  ],
+  // The Recorder and the Pusher each run their own 30-second alarm loop. This cron wakes them if
+  // they were evicted, and restarts either one still running an older version of the Worker.
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": { "DAILY_CREDIT_CAP": "3000" }
 }

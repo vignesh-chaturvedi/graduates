@@ -1,5 +1,5 @@
-// Me: sign in, streak, record against the House, class history, and links to data sources,
-// wallet tools and settings. Boards: a placeholder until Season 1 opens.
+// Me: sign in, streak, record against the House, class history, and links to notifications, data
+// sources, wallet tools and settings.
 
 import { useRouter } from 'expo-router'
 import { Linking, Pressable, ScrollView, View } from 'react-native'
@@ -124,6 +124,7 @@ export function MeScreen() {
         </>
       )}
       <Panel>
+        <LinkRow label="Notifications" onPress={() => router.push('/settings/notifications')} />
         <LinkRow label="Data sources" onPress={() => router.push('/me/sources')} />
         <LinkRow label="Wallet and cluster" onPress={() => router.push('/wallet')} />
         <LinkRow label="Wallet tools" onPress={() => router.push('/tools')} />
@@ -169,23 +170,6 @@ export function SourcesScreen() {
           </Panel>
         </>
       ) : null}
-      <Attribution />
-    </Shell>
-  )
-}
-
-export function BoardsScreen() {
-  return (
-    <Shell>
-      <Display>Boards</Display>
-      <Panel>
-        <Title>Season 1 starts with class 4</Title>
-        <Body color={colors.mutedDark}>
-          Saturday 12 December at 01:00 UTC. Classes 1 to 3 are pre-season: they score, but they do not count on the
-          boards. Boards rank the global league and the Seeker league (one entry per Seeker Genesis Token) by class,
-          week and all time.
-        </Body>
-      </Panel>
       <Attribution />
     </Shell>
   )

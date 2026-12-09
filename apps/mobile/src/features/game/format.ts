@@ -97,3 +97,20 @@ export const dexName = (dex: string | null | undefined): string => {
 }
 
 export const shortAddress = (a: string): string => `${a.slice(0, 4)}...${a.slice(-4)}`
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** The UTC calendar day of a Unix timestamp, e.g. "Mon 7 Dec". */
+export function utcDate(sec: number): string {
+  const d = new Date(sec * 1000)
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`
+}
+
+/** The local calendar day and time of a Unix timestamp, e.g. "Sat 12 Dec, 06:30". */
+export function localDateTime(sec: number): string {
+  const d = new Date(sec * 1000)
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}, ${time}`
+}
+

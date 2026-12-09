@@ -1,5 +1,6 @@
 // Response types of the Graduates API. The app reads only these; the Worker builds them.
 
+import type { PushChannel } from './push';
 import type { Call, Outcome, OutcomeReason } from './rules';
 
 /** CoinGecko evidence frozen for everyone: at T0 for a class, at the first-hour snapshot for practice. */
@@ -147,3 +148,67 @@ export type SessionResponse = { token: string; wallet: string; expiresAt: number
 export type LockResponse = { lock: MyLock };
 
 export type ApiError = { error: string; code: string };
+
+/** A player's push settings. Quiet hours are minutes after local midnight in `timeZone`. */
+export type PushSettings = {
+  /** The server holds a push token for this wallet. */
+  enabled: boolean;
+  channels: PushChannel[];
+  quietFrom: number;
+  quietTo: number;
+  timeZone: string | null;
+};
+
+export type PushRegisterBody = {
+  token: string;
+  channels?: PushChannel[];
+  quietFrom?: number;
+  quietTo?: number;
+  timeZone?: string;
+  tzOffsetMin?: number;
+};
+
+export type PushTestResponse = { sent: boolean; url: string; error?: string };
+
+export type League = 'global' | 'seeker';
+export type BoardPeriod = 'class' | 'week' | 'all';
+
+export type BoardRow = {
+  rank: number;
+  wallet: string;
+  /** The player's .skr name, when they have one. */
+  name: string | null;
+  /** Holds a verified Seeker Genesis Token. */
+  seeker: boolean;
+  points: number;
+  /** Settled classes the row counts. */
+  classes: number;
+  correct: number;
+  beatHouse: number;
+  perfects: number;
+};
+
+export type LeaderboardResponse = {
+  league: League;
+  period: BoardPeriod;
+  season: number;
+  /** The class ranked (period class). */
+  classId: number | null;
+  classStatus: ClassStatus | null;
+  /** When that class settles, for a board still waiting on results. */
+  settlesAt: number | null;
+  /** Monday 00:00 UTC to the next Monday (period week). */
+  weekStart: number | null;
+  weekEnd: number | null;
+  /** Settled classes counted. */
+  classesCounted: number;
+  /** Players ranked; `rows` holds the top of the board. */
+  players: number;
+  rows: BoardRow[];
+  /** The signed-in player's own row, when they are on this board. */
+  me: BoardRow | null;
+  /** The class id or week start to page to. */
+  prev: number | null;
+  next: number | null;
+};
+

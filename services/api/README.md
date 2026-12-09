@@ -1,6 +1,6 @@
 # Graduates API
 
-A Cloudflare Worker for Graduates. It records every token that graduates from a Solana launchpad bonding curve, runs the classes (build the slate, open, settle, score), settles practice cards, and serves the app. The rules live in [`packages/shared`](../../packages/shared), shared with the app.
+A Cloudflare Worker for Graduates. It records every token that graduates from a Solana launchpad bonding curve, runs the classes (build the slate, open, settle, score), settles practice cards, ranks the boards, sends push notifications and serves the app. The rules live in [`packages/shared`](../../packages/shared), shared with the app.
 
 ## How it records
 
@@ -9,7 +9,7 @@ A Cloudflare Worker for Graduates. It records every token that graduates from a 
 | Recorder (Durable Object) | Holds CoinGecko's OnchainNewToken WebSocket, filtered to Solana `launchpad_graduated` events, and runs a 30-second alarm loop. It reconnects with backoff, and treats 90 seconds without a frame as a dead socket. |
 | First-hour snapshot | About every 3 minutes, for graduates between 1 and 3 hours old: the destination pool's price, liquidity and first-hour flow for all of them (one batched call), and Token Info (GT Score and sub-scores, holders, top-10 share, developer holding, mint and freeze authority) for those with at least $3,000 of liquidity and 10 unique traders in the hour. The rest are stored as `grad1h_thin`. These values change and cannot be fetched for the past. |
 | Safety net | Every 5 minutes, the pool megafilter lists the newest pools on PumpSwap, Meteora DAMM v2, Raydium and Meteora, and `tokens/multi` confirms graduation from `launchpad_details`. On a plan without the megafilter it falls back to `new_pools`. |
-| Cron | `*/5 * * * *` wakes the Recorder if it was ever evicted, and restarts it if it still runs a version uploaded before the Worker's (a deploy can bring it back on the previous one). `/v1/health` shows both versions. |
+| Cron | `*/5 * * * *` wakes the Recorder and the Pusher if either was evicted, and restarts either one that still runs a version uploaded before the Worker's (after a deploy a running object can keep the previous version). `/v1/health` shows every version. |
 
 ## How it runs classes
 
@@ -22,9 +22,23 @@ Each 30-second tick runs at most one class job, before the recorder's own jobs:
 | Settle | T0 + 24 h + 3 min | 5-minute candles from T0 to T0 + 24 h (`ohlcv/minute`, priced in the token) and liquidity removals (`liquidity_events`, PumpSwap and Meteora DAMM v2) decide each card with `decideOutcome`. Missing prices retry every 5 minutes for 2 hours, then the card is void. Every lock is scored. |
 | Practice | Ticks with nothing else to do | Each viable graduate settles 24 hours after its first-hour snapshot, with that snapshot as T0, in batches of six. |
 | Ledger | Every tick without a class job | With `ORACLE_KEYPAIR` set, reads each class account on devnet and sends what is missing: `open_class` once the class opens, `settle_class` once it settles. A dropped transaction is sent again; a mismatch is recorded in `chain_error`. |
-| Seal sweep | Ticks with no ledger work | Two minutes after a class locks, no more seals can land, so every lock the app never confirmed (it closed, or the RPC failed) has its Seal account read once, 50 at a time. A seal matching the lock is recorded with the transaction that created it. |
+| Seal sweep | Ticks with no ledger work | Two minutes after a class locks, no more seals can land, so every lock the app never confirmed (it closed, or the RPC failed) has its Seal account read once, 20 at a time. A seal matching the lock is recorded with the transaction that created it. |
 
-Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`), `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`), `migrations/0003_chain.sql` (on-chain state of each class, `drips`) and `migrations/0004_seal_sweep.sql` (`locks.seal_checked`).
+## How it sends pushes
+
+A second Durable Object, the Pusher, runs the push queue on its own 30-second alarm, so sending never competes with the Recorder for an invocation's 50 external requests. Pushes go through Expo's push service to FCM.
+
+| Push | Queued | Sent to | Opens |
+|---|---|---|---|
+| Class open, with results | When the class opens, after the class that opened 24 hours earlier settles (it waits up to 10 minutes for that) | Every player with the `classes` channel on; players who locked the earlier class get their result in the same push | `/class/current` |
+| Lock reminder (off by default) | 6 hours after the class opens | Players with `reminders` on who have not locked it, at most one a day | `/class/{id}` |
+| Test | On request (`POST /v1/push/test`) | The player who asked | Their latest settled class |
+
+Each player gets each push once. A push due in the player's quiet hours (default 23:00 to 08:00 in their own time zone) waits until they end and is never dropped for it, but a push is not sent after it expires (the class push when the class locks). Lines that depend on the time, such as "x1.5 for the first 30 minutes" or the hours left, are filled in when the push is sent. No player gets more than three pushes in 24 hours, test pushes aside. Messages go to Expo 100 at a time; receipts are read 15 minutes later, and a token Expo reports as `DeviceNotRegistered` is dropped. A device token belongs to one wallet at a time.
+
+Set `EXPO_ACCESS_TOKEN` when the Expo project turns on enhanced push security; the Worker then signs every request to Expo with it.
+
+Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`), `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`), `migrations/0003_chain.sql` (on-chain state of each class, `drips`) , `migrations/0004_seal_sweep.sql` (`locks.seal_checked`) and `migrations/0005_push.sql` (`push_queue`, each player's time zone, and when each class's pushes were queued).
 
 ## Credits
 
@@ -41,10 +55,11 @@ npx wrangler secret put COINGECKO_API_KEY  # paste the key; it never goes in git
 npx wrangler secret put ADMIN_TOKEN        # 32 or more random characters, for /admin routes
 npx wrangler secret put ORACLE_KEYPAIR     # the oracle's keypair file (JSON array of 64 bytes)
 npx wrangler secret put SOLANA_RPC_URL     # a keyed devnet RPC URL; the public endpoint refuses Workers
+npx wrangler secret put EXPO_ACCESS_TOKEN  # optional, needed once enhanced push security is on
 npm run deploy
 ```
 
-A secret change does not restart the running Recorder, which keeps the old values until it restarts. After changing one without a deploy, restart it with `POST /admin/recorder/restart`; `GET /admin/rpc` then shows which RPC host the Worker uses (never the key) and whether it answers as devnet. The Worker sends nothing through an RPC whose genesis hash is not devnet's.
+A secret change does not restart the running Recorder or Pusher, which keep the old values until they restart. After changing one without a deploy, restart them with `POST /admin/recorder/restart` and `POST /admin/pusher/restart`; `GET /admin/rpc` then shows which RPC host the Worker uses (never the key) and whether it answers as devnet. The Worker sends nothing through an RPC whose genesis hash is not devnet's.
 
 The program's admin tasks run from this folder with the admin keypair (`~/.secrets/graduates/ledger-admin.json` by default):
 
@@ -72,7 +87,7 @@ npm run db:migrate:local && npm run dev    # then open /v1/health
 
 | Route | Auth | Returns |
 |---|---|---|
-| `GET /v1/health` | None | Recorder status and 24-hour counts |
+| `GET /v1/health` | None | Worker, Recorder and Pusher versions and status, and 24-hour counts |
 | `GET /v1/sources` | None | Endpoint map, attribution and rule summary for the Data sources screen |
 | `POST /v1/auth/nonce` | None for `signin`; session for `lock` and `claim` | `{ nonce, issuedAt, expiresAt }`, valid 5 minutes, single use |
 | `POST /v1/auth/siws` | None | `{ address, signedMessage (base64), signature }` from `solana:signIn` or `signMessages`. Checks domain `graduates`, address, nonce, times and the Ed25519 signature, then returns a 30-day session `{ token, wallet, expiresAt }` |
@@ -83,10 +98,16 @@ npm run db:migrate:local && npm run dev    # then open /v1/health
 | `POST /v1/class/:id/seal` | Session | `{ signature? }` after the wallet sends `seal`: reads the Seal account on devnet and checks it holds this lock's hash. 202 while the transaction is still landing |
 | `POST /v1/drip` | Session | 0.01 devnet SOL for a seal, once per wallet per UTC day (skipped when the wallet already has enough) |
 | `GET /v1/me` | Session | Streak, totals, record against the House and history |
+| `GET /v1/leaderboard` | Optional | `?league=global\|seeker&period=week\|class\|all`, with `&week=<Monday 00:00 UTC>` or `&class=<id>` to page. Ranked rows (ties share a rank on equal points and correct calls), the signed-in player's own row, and the week or class to page to. A class counts in the week it opens; pre-season classes 1 to 3 have class boards but count toward no week or the season; test classes never count |
+| `GET /v1/push` | Session | The player's push settings: on or off, channels, quiet hours and time zone |
+| `POST /v1/push/register` | Session | `{ token, channels?, quietFrom?, quietTo?, timeZone?, tzOffsetMin? }`: registers this device's Expo push token |
+| `POST /v1/push/settings` | Session | The same settings without a token |
+| `DELETE /v1/push` | Session | Turns push off and drops anything still queued |
+| `POST /v1/push/test` | Session | Sends one push now; at most one every 30 seconds |
 
 Sessions travel as `Authorization: Bearer <token>`. Response types are in `packages/shared/src/api.ts`.
 
-Admin routes need `Authorization: Bearer <ADMIN_TOKEN>`: `GET /admin/probe?path=/onchain/...` (CoinGecko through the Worker's key), `GET /admin/slate/preview?class=N&at=T0` (dry run), `POST /admin/class/:id/rebuild`, `POST /admin/class/:id/resettle`, `POST /admin/token/:mint/hide`, `GET /admin/evaluate?mint=...` (one graduate's outcome so far), `POST /admin/jobs/run?job=classes|practice|chain|seals`, `GET /admin/rpc` (the Solana RPC's host and health) and `POST /admin/recorder/restart` (picks up changed secrets).
+Admin routes need `Authorization: Bearer <ADMIN_TOKEN>`: `GET /admin/probe?path=/onchain/...` (CoinGecko through the Worker's key), `GET /admin/slate/preview?class=N&at=T0` (dry run), `POST /admin/class/:id/rebuild`, `POST /admin/class/:id/resettle`, `POST /admin/token/:mint/hide`, `GET /admin/evaluate?mint=...` (one graduate's outcome so far), `POST /admin/jobs/run?job=classes|practice|chain|seals|push` (`push` takes `&at=<unix>` to run the queue as of another time), `GET /admin/rpc` (the Solana RPC's host and health) and `POST /admin/recorder/restart` and `POST /admin/pusher/restart` (pick up changed secrets).
 
 ## Attribution
 

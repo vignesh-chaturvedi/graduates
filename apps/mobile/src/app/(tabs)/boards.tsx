@@ -1,4 +1,4 @@
-import { BoardsScreen } from '@/features/game/me-screen'
+import { BoardsScreen } from '@/features/game/boards-screen'
 
 export default function BoardsRoute() {
   return <BoardsScreen />

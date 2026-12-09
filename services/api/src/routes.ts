@@ -1,6 +1,7 @@
 // Public API for the app. Every response is JSON; user traffic never reaches CoinGecko.
 
 import { decodeSignature, issueNonce, lockCalls, sessionWallet, signIn, type Purpose } from './auth';
+import { leaderboard } from './boards';
 import { checkSeal, drip, findSealTransaction } from './chain';
 import { PRACTICE_WINDOW_SEC, getClass } from './classes';
 import * as db from './db';
@@ -19,6 +20,7 @@ import {
   type PracticeCard,
   type PracticeResponse,
 } from './shared';
+import { pushSettings, savePushSettings, sendTestPush, unregisterPush } from './push';
 import { classView, myLock, practiceCard, type PracticeRow } from './views';
 
 const json = (data: unknown, status = 200): Response =>
@@ -99,7 +101,7 @@ export async function handleApi(
   request: Request,
   env: Env,
   url: URL,
-  recorderStatus: () => Promise<unknown>,
+  objectsStatus: () => Promise<{ recorder: unknown; pusher: unknown }>,
 ): Promise<Response> {
   const DB = env.DB;
   const now = nowSec();
@@ -113,7 +115,7 @@ export async function handleApi(
       ok: true,
       now: new Date(now * 1000).toISOString(),
       version: env.CF_VERSION_METADATA?.id ?? null,
-      recorder: await recorderStatus(),
+      ...(await objectsStatus()),
       ...stats,
     });
   }
@@ -211,6 +213,29 @@ export async function handleApi(
   }
 
   if (method === 'GET' && path === '/v1/practice') return json(await practice(DB, now));
+
+  if (method === 'GET' && path === '/v1/leaderboard') {
+    const r = await leaderboard(DB, url, now, await sessionWallet(DB, request, now));
+    return 'ok' in r ? error(r.status, r.code, r.error) : json(r);
+  }
+
+  if (path === '/v1/push' || path.startsWith('/v1/push/')) {
+    const wallet = await sessionWallet(DB, request, now);
+    if (!wallet) return error(401, 'no_session', 'sign in first');
+    if (method === 'GET' && path === '/v1/push') return json(await pushSettings(DB, wallet));
+    if (method === 'DELETE' && path === '/v1/push') return json(await unregisterPush(DB, wallet));
+    if (method === 'POST' && (path === '/v1/push/register' || path === '/v1/push/settings')) {
+      const body = await readBody(request);
+      if (!body) return error(400, 'bad_body', 'send a JSON body');
+      const r = await savePushSettings(DB, wallet, body, now, path === '/v1/push/register');
+      return r.ok ? json(r.settings) : error(r.status, r.code, r.error);
+    }
+    if (method === 'POST' && path === '/v1/push/test') {
+      const r = await sendTestPush(env, wallet, now);
+      return 'ok' in r ? error(r.status, r.code, r.error) : json(r);
+    }
+    return error(404, 'not_found', 'no such route');
+  }
 
   if (method === 'GET' && path === '/v1/me') {
     const wallet = await sessionWallet(DB, request, now);

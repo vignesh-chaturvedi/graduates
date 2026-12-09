@@ -13,7 +13,8 @@ import {
 import { chainJob, rpcCheck, sealSweep } from './chain';
 import { CgError, CoinGecko } from './coingecko';
 import * as db from './db';
-import { nowSec, recorderStub, utcDay, type Env } from './env';
+import { nowSec, pusherStub, recorderStub, utcDay, type Env } from './env';
+import { runPushJobs } from './push';
 import { classOpenAt } from './shared';
 
 const json = (data: unknown, status = 200): Response =>
@@ -52,14 +53,16 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
 
     if (method === 'GET' && path === '/admin/rpc') return json(await rpcCheck(env));
 
-    if (method === 'POST' && path === '/admin/recorder/restart') {
+    const restartMatch = /^\/admin\/(recorder|pusher)\/restart$/.exec(path);
+    if (method === 'POST' && restartMatch) {
+      const stub = restartMatch[1] === 'pusher' ? pusherStub(env) : recorderStub(env);
       try {
-        await recorderStub(env).fetch('https://recorder/restart');
+        await stub.fetch('https://object/restart');
       } catch {
         // abort() ends the object in the middle of this request, so the call is expected to fail.
       }
-      const recorder = await (await recorderStub(env).fetch('https://recorder/status')).json();
-      return json({ ok: true, recorder });
+      const status = await (await stub.fetch('https://object/status')).json();
+      return json({ ok: true, [restartMatch[1] as string]: status });
     }
 
     if (method === 'GET' && path === '/admin/slate/preview') {
@@ -111,7 +114,8 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
       else if (which === 'practice') out = await practiceJob(env, cg, now);
       else if (which === 'chain') out = await chainJob(env, now);
       else if (which === 'seals') out = await sealSweep(env, now);
-      else return json({ error: 'job must be classes, practice, chain or seals' }, 400);
+      else if (which === 'push') out = { job: 'push', ...(await runPushJobs(env, intParam(url, 'at') ?? now)) };
+      else return json({ error: 'job must be classes, practice, chain, seals or push' }, 400);
       return json({ ran: out });
     }
 

@@ -1,63 +1,51 @@
-# graduates
+# Graduates app
 
-This is an [Expo](https://expo.dev) development-client app template for Solana Mobile wallets. It uses
-[@solana/kit](https://www.solanakit.com/) and [@wallet-ui/react-native-kit](https://wallet-ui.dev/) to connect to a
-mobile wallet, read account state, and run example wallet actions.
+The Android app for Graduates: Expo SDK 58, React Native and Expo Router, with Mobile Wallet Adapter through
+[`@wallet-ui/react-native-kit`](https://wallet-ui.dev/). It talks only to the Graduates API and the player's wallet; it
+never calls CoinGecko and ships no key. The game's rules and API types come from
+[`packages/shared`](../../packages/shared).
 
-## Technologies
+It started from the official solana-mobile `expo-kit-wallet` template. The wallet tools, the cluster setting and the
+theme switch are the template's; the game itself (everything under `src/features/game`, `src/features/push`,
+`src/features/api` and the tab routes) was written for Graduates.
 
-- [@solana/kit](https://www.solanakit.com/)
-- [@wallet-ui/react-native-kit](https://wallet-ui.dev/)
-- [Expo](https://expo.dev)
-- [HeroUI Native](https://heroui.com/docs/native)
-- [Uniwind](https://uniwind.dev/) (Tailwind CSS for React Native)
+## Screens
 
-## Included wallet flows
+| Tab or route | What it does |
+|---|---|
+| Class (`/class`) | The open class: five graduates as a swipe deck with CoinGecko evidence frozen at T0, the early-call multiplier, the lock sheet (one free `signMessages` signature), then the locked view with an optional seal on devnet |
+| Practice (`/class/practice`) | Five settled graduates from the last 72 hours, with instant results |
+| Results (`/class/{id}`) | Any class: your calls against the House, each outcome with its 24-hour price path and liquidity pulls, and links to the slate, the outcomes and your seal on Solana Explorer |
+| Boards (`/boards`) | The global and Seeker leagues by week, by class and over Season 1, with your own rank pinned |
+| Me (`/me`) | Sign in with Solana, streak, record against the House and class history |
+| Notifications (`/settings/notifications`) | Push on or off, what to send, quiet hours in your own time and a test push |
+| Data sources (`/me/sources`) | Every CoinGecko endpoint the game uses, the rules and the attribution |
 
-- Connect and disconnect a mobile wallet.
-- Read the connected account balance and recent activity for the selected cluster.
-- Show the connected wallet's primary `.skr` domain and a "Seeker verified" badge when it holds a Seeker Genesis Token.
-- Sign a message with the connected account.
-- Sign a memo transaction.
-- Sign a Solana Sign-In payload.
-- Sign and submit a memo transaction after checking the connected account can pay the transaction fee.
+Every route is also a deep link: `graduates://class/current`, `graduates://class/{id}`, `graduates://reveal/{id}`,
+`graduates://boards` and `graduates://settings/notifications`. The three tabs sit at the bottom of a root stack; every
+other route is a screen of that stack, because a hidden tab cannot be navigated to.
 
-## Get started
+## Push notifications
 
-1. Install dependencies.
+Android channels (`classes`, `reminders`, `prizes`, `general`) are created at start, before any push can arrive. The
+app asks for notifications after the first lock, or from Notifications in Me. A push carries an app path in
+`data.url`; tapping it opens that screen when the app is open or in the background, and on a cold start the app
+reads the push that launched it. Only the game's own screens can be opened this way. The device re-registers on start when its token, time zone or UTC offset changed,
+and signing out turns pushes off for that wallet on this phone.
 
-   ```bash
-   npm install
-   ```
+## Run it
 
-2. Build and run the Android development client.
+This app needs a development build (it uses native modules, so Expo Go cannot run it).
 
-   ```bash
-   npm run android
-   ```
+```bash
+npm install
+npx expo start --dev-client
+```
 
-This template depends on native modules and `expo-dev-client`, so use a development build instead of Expo Go.
+Builds run on EAS (`eas build -p android --profile development` or `--profile preview`). The Firebase config,
+`google-services.json`, is not in git: cloud builds read it from the `GOOGLE_SERVICES_JSON` file variable, and local
+builds need a copy in this folder.
 
-You can start developing by editing the files inside the `src` directory. Expo Router routes live in `src/app`, and
-feature code lives in `src/features`.
-
-## Wallet and network notes
-
-- Devnet and Testnet have default RPC URLs. Localhost and Mainnet are disabled until you add an RPC URL in
-  Settings > Cluster.
-- The `.skr` domain and Seeker Genesis Token lookups always read from mainnet through the public
-  `https://api.mainnet-beta.solana.com` RPC, whichever cluster is selected.
-- The app asks the selected mobile wallet to approve connection, message signing, sign-in, transaction signing, and
-  transaction submission requests.
-- The sign-and-send demo creates a Memo Program transaction with the text entered in the app. It checks the wallet
-  balance for the estimated fee before submitting.
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Solana documentation](https://solana.com/docs): Learn how to build on Solana.
-- [Solana Kit documentation](https://www.solanakit.com/): Learn how to use the JavaScript SDK for Solana.
-- [Uniwind documentation](https://uniwind.dev/): Learn how to style your app with Tailwind CSS.
-- [Wallet UI documentation](https://wallet-ui.dev/): Learn how to build wallet-enabled Solana apps on web and mobile.
+To test a push while the app is not running, background it and kill the process (`adb shell am kill
+app.graduates.mobile`). A force-stopped app receives no pushes at all on Android. A development build opens its
+launcher when started from a notification, so test that case on a preview or release build.

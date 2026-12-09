@@ -13,8 +13,10 @@ import {
   sealData,
   sealSeeds,
   toBase64,
+  type BoardPeriod,
   type Call,
   type ClassView,
+  type League,
   type MyLock,
 } from '@graduates/shared'
 import {
@@ -38,15 +40,27 @@ import * as Linking from 'expo-linking'
 
 import { $session, api, ApiError, setSession, useSession } from '@/features/api/api'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { forgetPushOnSignOut } from '@/features/push/data-access'
 
 // Queries
 
 export const queryKeys = {
+  boards: ['boards'] as const,
   current: ['class', 'current'] as const,
   class: (id: number) => ['class', id] as const,
   practice: ['practice'] as const,
   me: ['me'] as const,
   sources: ['sources'] as const,
+}
+
+export function useLeaderboard(league: League, period: BoardPeriod, ref: number | null) {
+  const session = useSession()
+  return useQuery({
+    queryKey: [...queryKeys.boards, league, period, ref, session?.wallet ?? null],
+    queryFn: () => api.leaderboard({ league, period, ref }),
+    refetchInterval: 120_000,
+    placeholderData: keepPreviousData,
+  })
 }
 
 export function useCurrentClass() {
@@ -138,6 +152,7 @@ export function useSignOut() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => {
+      await forgetPushOnSignOut()
       setSession(null)
       await wallet.disconnect().catch(() => undefined)
     },

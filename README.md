@@ -6,14 +6,14 @@ A game for Solana phones. Every 12 hours, Graduates serves a class of five token
 
 Built for the Long Tail hackathon (CoinGecko API x Superteam), Seeker Mobile Apps track. The app starts from the official solana-mobile `expo-kit-wallet` template; everything else in this repository was written from 9 Dec 2026.
 
-Status: in development. The graduation recorder, the class engine and the ledger program on devnet are live; the app's game screens are being built. Class 1 opens Thu 10 Dec 2026 at 13:00 UTC.
+Status: in development. The graduation recorder, the class engine, boards, push notifications and the ledger program on devnet are live, and the app's class deck, lock, seal, practice, results, boards and notification settings run on a development build. Class 1 opens Thu 10 Dec 2026 at 13:00 UTC.
 
 ## Repository
 
 | Path | What it is |
 |---|---|
 | `apps/mobile` | The Android app: Expo SDK 58 and React Native, with Mobile Wallet Adapter through `@wallet-ui/react-native-kit` |
-| `services/api` | A Cloudflare Worker with D1 and a Durable Object. It records every Solana launchpad graduation from CoinGecko's OnchainNewToken stream, builds, opens and settles the classes, settles practice cards, and serves sign-in, locks and seals to the app. See [services/api/README.md](services/api/README.md). |
+| `services/api` | A Cloudflare Worker with D1 and a Durable Object. It records every Solana launchpad graduation from CoinGecko's OnchainNewToken stream, builds, opens and settles the classes, settles practice cards, ranks the boards, sends push notifications through Expo, and serves sign-in, locks and seals to the app. See [services/api/README.md](services/api/README.md). |
 | `packages/shared` | The game's rules, signed message formats, ledger layouts and API types, used by the Worker and the app. See [packages/shared/README.md](packages/shared/README.md). |
 | `programs/ledger` | `graduates_ledger`, a Pinocchio program on devnet: each class's slate hash and outcomes, and one seal per player per class. See [programs/ledger/README.md](programs/ledger/README.md). |
 | `brand` | Logo, app icon, wordmarks and the brand guide ([brand.md](brand.md)) |

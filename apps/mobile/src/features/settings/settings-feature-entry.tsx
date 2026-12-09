@@ -17,6 +17,18 @@ export function SettingsFeatureEntry() {
   return (
     <ShellUiPage contentClassName="flex-1 justify-between gap-0">
       <View className="gap-6">
+        <Link asChild href="/settings/notifications">
+          <Pressable accessibilityRole="button">
+            <Card className="gap-2 p-5">
+              <View className="flex-row items-center gap-2">
+                <Ionicons color={tintColor} name="notifications-outline" size={22} />
+                <Card.Title className="flex-1 text-xl font-bold">Notifications</Card.Title>
+                <Ionicons color={tintColor} name="chevron-forward" size={18} />
+              </View>
+              <Card.Description className="leading-relaxed">Class pushes, reminders and quiet hours.</Card.Description>
+            </Card>
+          </Pressable>
+        </Link>
         <Link asChild href="/settings/cluster">
           <Pressable accessibilityRole="button">
             <Card className="gap-2 p-5">

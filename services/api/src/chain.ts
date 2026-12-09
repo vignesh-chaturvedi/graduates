@@ -293,7 +293,8 @@ export async function checkSeal(env: Env, classId: number, wallet: string, lockH
 
 /** No seal can land after the lock; this margin covers confirmation lag before the sweep reads. */
 const SEAL_SWEEP_AFTER_LOCK_SEC = 120;
-const SEAL_SWEEP_BATCH = 50;
+/** Each sealed lock costs one more RPC call, so a sweep stays well inside 50 external requests a run. */
+const SEAL_SWEEP_BATCH = 20;
 /** getSignaturesForAddress's maximum page. A seal account with more history than this is not trusted for a link. */
 const SIGNATURE_PAGE = 1000;
 
