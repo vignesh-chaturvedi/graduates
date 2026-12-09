@@ -36,7 +36,7 @@ A second Durable Object, the Pusher, runs the push queue on its own 30-second al
 
 Each player gets each push once. A push due in the player's quiet hours (default 23:00 to 08:00 in their own time zone) waits until they end and is never dropped for it, but a push is not sent after it expires (the class push when the class locks). Lines that depend on the time, such as "x1.5 for the first 30 minutes" or the hours left, are filled in when the push is sent. No player gets more than three pushes in 24 hours, test pushes aside. Messages go to Expo 100 at a time; receipts are read 15 minutes later, and a token Expo reports as `DeviceNotRegistered` is dropped. A device token belongs to one wallet at a time.
 
-Set `EXPO_ACCESS_TOKEN` when the Expo project turns on enhanced push security; the Worker then signs every request to Expo with it.
+Enhanced push security is on for the Expo account, so Expo refuses any push without an access token. The Worker sends every request to Expo with the `EXPO_ACCESS_TOKEN` secret, a token of a robot user with the Viewer role: that role is enough to send pushes, and it cannot build, publish updates or read credentials.
 
 Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`), `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`), `migrations/0003_chain.sql` (on-chain state of each class, `drips`) , `migrations/0004_seal_sweep.sql` (`locks.seal_checked`) and `migrations/0005_push.sql` (`push_queue`, each player's time zone, and when each class's pushes were queued).
 
