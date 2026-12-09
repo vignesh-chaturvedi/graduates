@@ -7,7 +7,9 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "package": "app.graduates.mobile",
       "predictiveBackGestureEnabled": false,
       "googleServicesFile": "./google-services.json"
@@ -56,7 +58,8 @@
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-preview/class-status.png"
             },
             {
               "name": "ClassStatusSmall",
@@ -66,7 +69,8 @@
               "minHeight": "110dp",
               "targetCellWidth": 2,
               "targetCellHeight": 2,
-              "updatePeriodMillis": 1800000
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widget-preview/class-status-small.png"
             }
           ]
         }
@@ -77,6 +81,16 @@
           "icon": "./assets/images/notification-icon.png",
           "color": "#3557FF",
           "defaultChannel": "general"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": [
+              "arm64-v8a"
+            ]
+          }
         }
       ]
     ],
