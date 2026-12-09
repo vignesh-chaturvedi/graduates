@@ -15,6 +15,7 @@ import { CgError, CoinGecko } from './coingecko';
 import * as db from './db';
 import { nowSec, pusherStub, recorderStub, utcDay, type Env } from './env';
 import { runPushJobs } from './push';
+import { inspectWallet } from './seeker';
 import { classOpenAt } from './shared';
 
 const json = (data: unknown, status = 200): Response =>
@@ -52,6 +53,23 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
     }
 
     if (method === 'GET' && path === '/admin/rpc') return json(await rpcCheck(env));
+
+    if (method === 'GET' && path === '/admin/seeker/inspect') {
+      const wallet = url.searchParams.get('wallet') ?? '';
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) return json({ error: 'wallet must be a Solana address' }, 400);
+      return json(await inspectWallet(env, wallet));
+    }
+
+    if (method === 'POST' && path === '/admin/seeker/release') {
+      const mint = url.searchParams.get('mint') ?? '';
+      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) return json({ error: 'mint must be a Solana address' }, 400);
+      const r = await env.DB.prepare(
+        `UPDATE players SET sgt_mint = NULL, sgt_member = NULL, sgt_verified_at = NULL, sgt_status = 'none' WHERE sgt_mint = ?1`,
+      )
+        .bind(mint)
+        .run();
+      return json({ ok: true, released: r.meta.changes });
+    }
 
     const restartMatch = /^\/admin\/(recorder|pusher)\/restart$/.exec(path);
     if (method === 'POST' && restartMatch) {

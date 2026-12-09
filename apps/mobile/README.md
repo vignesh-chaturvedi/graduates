@@ -17,7 +17,7 @@ theme switch are the template's; the game itself (everything under `src/features
 | Practice (`/class/practice`) | Five settled graduates from the last 72 hours, with instant results |
 | Results (`/class/{id}`) | Any class: your calls against the House, each outcome with its 24-hour price path and liquidity pulls, and links to the slate, the outcomes and your seal on Solana Explorer |
 | Boards (`/boards`) | The global and Seeker leagues by week, by class and over Season 1, with your own rank pinned |
-| Me (`/me`) | Sign in with Solana, streak, record against the House and class history |
+| Me (`/me`) | Sign in with Solana, your `.skr` name, your Seeker league standing (checked by the server on mainnet right after sign-in, and again on request), streak, record against the House and class history |
 | Notifications (`/settings/notifications`) | Push on or off, what to send, quiet hours in your own time and a test push |
 | Data sources (`/me/sources`) | Every CoinGecko endpoint the game uses, the rules and the attribution |
 

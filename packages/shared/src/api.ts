@@ -212,3 +212,18 @@ export type LeaderboardResponse = {
   next: number | null;
 };
 
+/**
+ * A player's Seeker league standing: `verified` while their wallet holds a Seeker Genesis Token,
+ * `none` when it holds none, `moved` when the token went to another wallet that claimed it.
+ */
+export type SeekerStatus = {
+  status: 'verified' | 'none' | 'moved' | 'unchecked';
+  mint: string | null;
+  /** The token's number in the Seeker Genesis Token group. */
+  member: number | null;
+  /** When this wallet's claim on the token started; classes locked after it count in the Seeker league. */
+  verifiedAt: number | null;
+  checkedAt: number | null;
+  skrName: string | null;
+};
+

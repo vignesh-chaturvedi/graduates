@@ -21,6 +21,7 @@ import {
   type PracticeResponse,
 } from './shared';
 import { pushSettings, savePushSettings, sendTestPush, unregisterPush } from './push';
+import { MainnetUnavailable, refreshSkrName, seekerStatus, verifySeeker } from './seeker';
 import { classView, myLock, practiceCard, type PracticeRow } from './views';
 
 const json = (data: unknown, status = 200): Response =>
@@ -240,7 +241,24 @@ export async function handleApi(
   if (method === 'GET' && path === '/v1/me') {
     const wallet = await sessionWallet(DB, request, now);
     if (!wallet) return error(401, 'no_session', 'sign in first');
+    // The .skr name is looked up at most once an hour; a mainnet hiccup keeps the stored one.
+    await refreshSkrName(env, wallet, now).catch(() => undefined);
     return json(await me(DB, wallet, now));
+  }
+
+  if (path === '/v1/seeker' || path === '/v1/seeker/verify') {
+    const wallet = await sessionWallet(DB, request, now);
+    if (!wallet) return error(401, 'no_session', 'sign in first');
+    if (method === 'GET' && path === '/v1/seeker') return json(await seekerStatus(DB, wallet));
+    if (method === 'POST' && path === '/v1/seeker/verify') {
+      try {
+        return json(await verifySeeker(env, wallet, now));
+      } catch (e) {
+        if (e instanceof MainnetUnavailable) console.error('seeker verify:', e.message);
+        return error(503, 'mainnet_unavailable', 'Solana mainnet could not be reached to check your Seeker. Try again in a minute.');
+      }
+    }
+    return error(404, 'not_found', 'no such route');
   }
 
   return error(404, 'not_found', 'no such route');
@@ -303,11 +321,13 @@ async function me(DB: D1Database, wallet: string, now: number) {
   const player = await DB.prepare(`SELECT created_at, skr_name, sgt_mint FROM players WHERE wallet = ?1`)
     .bind(wallet)
     .first<{ created_at: number; skr_name: string | null; sgt_mint: string | null }>();
+  const seekerLeague = await seekerStatus(DB, wallet);
   return {
     wallet,
     since: player?.created_at ?? null,
     skrName: player?.skr_name ?? null,
     seeker: Boolean(player?.sgt_mint),
+    seekerLeague,
     streakDays: streak,
     totals: totals ?? {},
     history,

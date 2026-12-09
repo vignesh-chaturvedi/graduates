@@ -1,6 +1,6 @@
 # Graduates API
 
-A Cloudflare Worker for Graduates. It records every token that graduates from a Solana launchpad bonding curve, runs the classes (build the slate, open, settle, score), settles practice cards, ranks the boards, sends push notifications and serves the app. The rules live in [`packages/shared`](../../packages/shared), shared with the app.
+A Cloudflare Worker for Graduates. It records every token that graduates from a Solana launchpad bonding curve, runs the classes (build the slate, open, settle, score), settles practice cards, ranks the boards, sends push notifications, checks Seeker Genesis Tokens and .skr names on mainnet, and serves the app. The rules live in [`packages/shared`](../../packages/shared), shared with the app.
 
 ## How it records
 
@@ -38,7 +38,15 @@ Each player gets each push once. A push due in the player's quiet hours (default
 
 Enhanced push security is on for the Expo account, so Expo refuses any push without an access token. The Worker sends every request to Expo with the `EXPO_ACCESS_TOKEN` secret, a token of a robot user with the Viewer role: that role is enough to send pushes, and it cannot build, publish updates or read credentials.
 
-Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`), `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`), `migrations/0003_chain.sql` (on-chain state of each class, `drips`) , `migrations/0004_seal_sweep.sql` (`locks.seal_checked`) and `migrations/0005_push.sql` (`push_queue`, each player's time zone, and when each class's pushes were queued).
+Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`), `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`), `migrations/0003_chain.sql` (on-chain state of each class, `drips`) , `migrations/0004_seal_sweep.sql` (`locks.seal_checked`) , `migrations/0005_push.sql` (`push_queue`, each player's time zone, and when each class's pushes were queued) and `migrations/0006_seeker.sql` (each player's Genesis Token number, the last check's result, and when the .skr name was last looked up).
+
+## Seeker league
+
+Seeker checks run only on the server, against mainnet through `MAINNET_RPC_URL` (refused unless its genesis hash is mainnet's), with Solana Mobile's [`@solana-mobile/skr-genesis-token`](https://www.npmjs.com/package/@solana-mobile/skr-genesis-token) and [`@solana-mobile/skr-domain`](https://www.npmjs.com/package/@solana-mobile/skr-domain).
+
+- **Genesis Token.** After sign-in, and whenever the player asks from Me, the app calls `POST /v1/seeker/verify`. The Worker reads the session wallet's Seeker Genesis Tokens and claims one for it: the one it already claimed if it still holds it, else the lowest-numbered one. A token counts for one wallet at a time (`players.sgt_mint` is unique). A Genesis Token is a one-of-one NFT, so when it turns up in another wallet that verifies, the claim moves there and the old wallet shows `moved`. A wallet that holds none loses its claim. An RPC failure answers 503, never "no Seeker".
+- **What counts.** In the Seeker league a class counts only if the player locked it while their claim stood (`locks.locked_at >= players.sgt_verified_at`), so moving a token between wallets cannot carry results that were already known.
+- **.skr names.** Only the wallet's primary name counts, because anyone can send a name to a wallet. It is looked up at most once an hour (on `GET /v1/me` and on verify), found or not, and boards show it beside the address.
 
 ## Credits
 
@@ -56,6 +64,7 @@ npx wrangler secret put ADMIN_TOKEN        # 32 or more random characters, for /
 npx wrangler secret put ORACLE_KEYPAIR     # the oracle's keypair file (JSON array of 64 bytes)
 npx wrangler secret put SOLANA_RPC_URL     # a keyed devnet RPC URL; the public endpoint refuses Workers
 npx wrangler secret put EXPO_ACCESS_TOKEN  # optional, needed once enhanced push security is on
+npx wrangler secret put MAINNET_RPC_URL    # a keyed mainnet RPC URL, for Seeker Genesis Tokens and .skr names
 npm run deploy
 ```
 
@@ -97,7 +106,9 @@ npm run db:migrate:local && npm run dev    # then open /v1/health
 | `GET /v1/practice` | None | Five settled practice cards from the last 72 hours, with outcomes |
 | `POST /v1/class/:id/seal` | Session | `{ signature? }` after the wallet sends `seal`: reads the Seal account on devnet and checks it holds this lock's hash. 202 while the transaction is still landing |
 | `POST /v1/drip` | Session | 0.01 devnet SOL for a seal, once per wallet per UTC day (skipped when the wallet already has enough) |
-| `GET /v1/me` | Session | Streak, totals, record against the House and history |
+| `GET /v1/me` | Session | Streak, totals, record against the House, history, `.skr` name and Seeker league standing (`seekerLeague`) |
+| `GET /v1/seeker` | Session | The player's Seeker league standing: `verified`, `none`, `moved` or `unchecked`, with the token's mint and number |
+| `POST /v1/seeker/verify` | Session | Checks the wallet's Genesis Tokens on mainnet and claims one; answers from the last check if it was under 15 seconds ago |
 | `GET /v1/leaderboard` | Optional | `?league=global\|seeker&period=week\|class\|all`, with `&week=<Monday 00:00 UTC>` or `&class=<id>` to page. Ranked rows (ties share a rank on equal points and correct calls), the signed-in player's own row, and the week or class to page to. A class counts in the week it opens; pre-season classes 1 to 3 have class boards but count toward no week or the season; test classes never count |
 | `GET /v1/push` | Session | The player's push settings: on or off, channels, quiet hours and time zone |
 | `POST /v1/push/register` | Session | `{ token, channels?, quietFrom?, quietTo?, timeZone?, tzOffsetMin? }`: registers this device's Expo push token |
@@ -107,7 +118,7 @@ npm run db:migrate:local && npm run dev    # then open /v1/health
 
 Sessions travel as `Authorization: Bearer <token>`. Response types are in `packages/shared/src/api.ts`.
 
-Admin routes need `Authorization: Bearer <ADMIN_TOKEN>`: `GET /admin/probe?path=/onchain/...` (CoinGecko through the Worker's key), `GET /admin/slate/preview?class=N&at=T0` (dry run), `POST /admin/class/:id/rebuild`, `POST /admin/class/:id/resettle`, `POST /admin/token/:mint/hide`, `GET /admin/evaluate?mint=...` (one graduate's outcome so far), `POST /admin/jobs/run?job=classes|practice|chain|seals|push` (`push` takes `&at=<unix>` to run the queue as of another time), `GET /admin/rpc` (the Solana RPC's host and health) and `POST /admin/recorder/restart` and `POST /admin/pusher/restart` (pick up changed secrets).
+Admin routes need `Authorization: Bearer <ADMIN_TOKEN>`: `GET /admin/probe?path=/onchain/...` (CoinGecko through the Worker's key), `GET /admin/slate/preview?class=N&at=T0` (dry run), `POST /admin/class/:id/rebuild`, `POST /admin/class/:id/resettle`, `POST /admin/token/:mint/hide`, `GET /admin/evaluate?mint=...` (one graduate's outcome so far), `POST /admin/jobs/run?job=classes|practice|chain|seals|push` (`push` takes `&at=<unix>` to run the queue as of another time), `GET /admin/rpc` (the Solana RPC's host and health) , `POST /admin/recorder/restart` and `POST /admin/pusher/restart` (pick up changed secrets), `GET /admin/seeker/inspect?wallet=...` (what mainnet says about any wallet, read only) and `POST /admin/seeker/release?mint=...` (frees a Genesis Token's claim).
 
 ## Attribution
 

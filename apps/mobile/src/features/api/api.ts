@@ -14,6 +14,7 @@ import type {
   PushRegisterBody,
   PushSettings,
   PushTestResponse,
+  SeekerStatus,
   SessionResponse,
 } from '@graduates/shared'
 import { useStore } from '@nanostores/react'
@@ -97,6 +98,7 @@ export type MeResponse = {
   since: number | null
   skrName: string | null
   seeker: boolean
+  seekerLeague?: SeekerStatus
   streakDays: number
   totals: Partial<Record<'classes' | 'points' | 'correct' | 'wins' | 'ties' | 'losses' | 'perfects', number>>
   history: {
@@ -137,6 +139,8 @@ export const api = {
   pushSettings: (body: Omit<PushRegisterBody, 'token'>) => request<PushSettings>('POST', '/v1/push/settings', body),
   pushOff: () => request<PushSettings>('DELETE', '/v1/push'),
   pushTest: () => request<PushTestResponse>('POST', '/v1/push/test', {}),
+  seeker: () => request<SeekerStatus>('GET', '/v1/seeker'),
+  seekerVerify: () => request<SeekerStatus>('POST', '/v1/seeker/verify', {}),
 }
 
 /** Plain words for errors from the API, the wallet or the network. */

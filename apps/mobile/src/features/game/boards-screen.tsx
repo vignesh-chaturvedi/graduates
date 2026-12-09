@@ -131,6 +131,7 @@ function Row({ r, period, mine }: { r: BoardRow; period: BoardPeriod; mine: bool
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Strong numberOfLines={1}>{r.name ?? shortAddress(r.wallet)}</Strong>
+          {r.name ? <Muted>{shortAddress(r.wallet)}</Muted> : null}
           {mine ? <Pill text="You" color={colors.paper} /> : null}
           {r.seeker ? <Pill text="Seeker" color={colors.gold} /> : null}
         </View>

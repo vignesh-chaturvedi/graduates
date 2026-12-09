@@ -17,6 +17,8 @@ export interface Env {
    * Defaults to the public endpoint, which refuses Workers. Restart the Recorder after changing it.
    */
   SOLANA_RPC_URL?: string;
+  /** Keyed mainnet RPC for Seeker Genesis Tokens and .skr names; set with `wrangler secret put MAINNET_RPC_URL`. */
+  MAINNET_RPC_URL?: string;
   /** Overrides the domain expected in sign-in messages (default "graduates"). */
   SIGN_IN_DOMAIN?: string;
   /** An Expo access token, needed once enhanced push security is on for the project. */

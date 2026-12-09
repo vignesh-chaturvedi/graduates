@@ -1,12 +1,13 @@
 // Me: sign in, streak, record against the House, class history, and links to notifications, data
 // sources, wallet tools and settings.
 
+import type { SeekerStatus } from '@graduates/shared'
 import { useRouter } from 'expo-router'
 import { Linking, Pressable, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { errorText, useSession } from '@/features/api/api'
-import { useMe, useSignIn, useSignOut, useSources } from '@/features/game/data-access'
+import { useMe, useSeekerVerify, useSignIn, useSignOut, useSources } from '@/features/game/data-access'
 import { shortAddress } from '@/features/game/format'
 import {
   Attribution,
@@ -19,6 +20,7 @@ import {
   Mono,
   Muted,
   Panel,
+  Pill,
   Strong,
   Title,
 } from '@/features/game/ui/type'
@@ -63,9 +65,10 @@ export function MeScreen() {
         <>
           <Panel>
             <Label>Wallet</Label>
-            <Mono>{shortAddress(session.wallet)}</Mono>
             {me.data?.skrName ? <Strong>{me.data.skrName}</Strong> : null}
+            <Mono>{shortAddress(session.wallet)}</Mono>
           </Panel>
+          {me.data ? <SeekerPanel status={me.data.seekerLeague} /> : null}
           {me.isLoading ? <Loading /> : null}
           {me.error ? <ErrorBox message={errorText(me.error)} onRetry={() => me.refetch()} /> : null}
           {me.data ? (
@@ -132,6 +135,41 @@ export function MeScreen() {
       </Panel>
       <Attribution />
     </Shell>
+  )
+}
+
+const SEEKER_TEXT: Record<SeekerStatus['status'], string> = {
+  verified: 'You also rank in the Seeker league, for every class you lock while this wallet holds the token.',
+  none: 'No Seeker Genesis Token in this wallet. You play in the global league; the Seeker league is for Seeker owners, one entry per token.',
+  moved: 'Your Genesis Token is now in another wallet that claimed it. You still play in the global league here.',
+  unchecked: 'Seeker owners also rank in the Seeker league, one entry per Seeker Genesis Token.',
+}
+
+/** The Seeker league standing, decided on the server from mainnet; the app only asks it to check. */
+function SeekerPanel({ status }: { status: SeekerStatus | undefined }) {
+  const verify = useSeekerVerify()
+  const s = verify.data ?? status
+  const state = s?.status ?? 'unchecked'
+  return (
+    <Panel style={state === 'verified' ? { borderColor: colors.gold } : undefined}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Label>Seeker league</Label>
+        {state === 'verified' ? <Pill text="Seeker" color={colors.gold} /> : null}
+      </View>
+      {state === 'verified' && s?.member !== null && s?.member !== undefined ? (
+        <Strong>Seeker Genesis Token #{s.member}</Strong>
+      ) : null}
+      <Body color={colors.mutedDark}>{SEEKER_TEXT[state]}</Body>
+      {verify.error ? <ErrorBox message={errorText(verify.error)} /> : null}
+      {state !== 'verified' ? (
+        <Button
+          kind="secondary"
+          label={state === 'unchecked' ? 'Check for a Seeker Genesis Token' : 'Check again'}
+          busy={verify.isPending}
+          onPress={() => verify.mutate()}
+        />
+      ) : null}
+    </Panel>
   )
 }
 

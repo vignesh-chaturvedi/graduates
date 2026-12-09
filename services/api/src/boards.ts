@@ -2,6 +2,8 @@
 // one entry per token) ranked by class, by week (Monday 00:00 UTC to the next Monday; a class counts
 // in the week it opens) and over Season 1. Pre-season classes have their own class boards but count
 // toward neither a week nor the season. Test classes, which do not keep the schedule, never count.
+// In the Seeker league a class counts only if the player locked it while their claim on the token
+// stood, so moving a token to another wallet cannot carry results that were already known.
 
 import type { Failure } from './auth';
 import {
@@ -66,7 +68,7 @@ export async function leaderboard(
   const period = (url.searchParams.get('period') ?? 'week') as BoardPeriod;
   if (league !== 'global' && league !== 'seeker') return fail(400, 'bad_league', 'league must be global or seeker');
   if (period !== 'class' && period !== 'week' && period !== 'all') return fail(400, 'bad_period', 'period must be class, week or all');
-  const seekerOnly = league === 'seeker' ? 'AND p.sgt_mint IS NOT NULL' : '';
+  const seekerOnly = league === 'seeker' ? 'AND p.sgt_mint IS NOT NULL AND l.locked_at >= p.sgt_verified_at' : '';
 
   const base: LeaderboardResponse = {
     league,
@@ -154,6 +156,7 @@ export async function leaderboard(
       `SELECT s.wallet, SUM(s.points) AS points, SUM(s.correct) AS correct, COUNT(*) AS classes,
          SUM(s.vs_house = 1) AS beat, SUM(s.perfect) AS perfects, p.skr_name, p.sgt_mint
        FROM scores s JOIN classes c ON c.id = s.class_id JOIN players p ON p.wallet = s.wallet
+       JOIN locks l ON l.class_id = s.class_id AND l.wallet = s.wallet
        WHERE c.id >= ?1 AND ${SCHEDULED} AND c.opens_at >= ?2 AND c.opens_at < ?3 AND p.deleted_at IS NULL ${seekerOnly}
        GROUP BY s.wallet
        ORDER BY points DESC, correct DESC, beat DESC, s.wallet ASC`,

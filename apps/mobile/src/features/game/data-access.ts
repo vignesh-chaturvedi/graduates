@@ -143,7 +143,29 @@ export function useSignIn() {
       setSession(session)
       return session
     },
-    onSuccess: () => qc.invalidateQueries(),
+    onSuccess: () => {
+      void qc.invalidateQueries()
+      // A Seeker owner is placed in the Seeker league without having to ask; the server decides.
+      api
+        .seekerVerify()
+        .catch(() => undefined)
+        .finally(() => {
+          void qc.invalidateQueries({ queryKey: queryKeys.me })
+          void qc.invalidateQueries({ queryKey: queryKeys.boards })
+        })
+    },
+  })
+}
+
+/** Checks the signed-in wallet for a Seeker Genesis Token on mainnet, through the API. */
+export function useSeekerVerify() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.seekerVerify,
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.me })
+      void qc.invalidateQueries({ queryKey: queryKeys.boards })
+    },
   })
 }
 
