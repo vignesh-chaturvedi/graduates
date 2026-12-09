@@ -10,6 +10,8 @@ node_modules/
 *-firebase-adminsdk-*.json
 fcm-service-account*.json
 .secrets/
+# Firebase client config: EAS builds get it from the GOOGLE_SERVICES_JSON file variable
+google-services.json
 
 # Cloudflare local state and local secrets
 .wrangler/
