@@ -10,6 +10,7 @@ import { Uniwind } from 'uniwind'
 
 import { AppProviders } from '@/features/core/data-access/app-providers'
 import { usePushObserver } from '@/features/push/use-push-observer'
+import { useWidgetSync } from '@/widget/use-widget-sync'
 import { colors } from '@/theme/brand'
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined)
@@ -44,6 +45,7 @@ export const unstable_settings = { initialRouteName: '(tabs)' }
  */
 function RootStack() {
   usePushObserver()
+  useWidgetSync()
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ink } }}>
       <Stack.Screen name="(tabs)" />

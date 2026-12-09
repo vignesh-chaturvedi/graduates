@@ -3,7 +3,9 @@
 
 import type { SeekerStatus } from '@graduates/shared'
 import { useRouter } from 'expo-router'
-import { Linking, Pressable, ScrollView, View } from 'react-native'
+import { useState } from 'react'
+import { Linking, Platform, Pressable, ScrollView, View } from 'react-native'
+import { requestPinWidget } from 'react-native-android-widget'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { errorText, useSession } from '@/features/api/api'
@@ -128,6 +130,7 @@ export function MeScreen() {
       )}
       <Panel>
         <LinkRow label="Notifications" onPress={() => router.push('/settings/notifications')} />
+        {Platform.OS === 'android' ? <AddWidgetRow /> : null}
         <LinkRow label="Data sources" onPress={() => router.push('/me/sources')} />
         <LinkRow label="Wallet and cluster" onPress={() => router.push('/wallet')} />
         <LinkRow label="Wallet tools" onPress={() => router.push('/tools')} />
@@ -135,6 +138,26 @@ export function MeScreen() {
       </Panel>
       <Attribution />
     </Shell>
+  )
+}
+
+/** Asks the launcher to add the widget; launchers that cannot pin get the manual steps instead. */
+function AddWidgetRow() {
+  const [manual, setManual] = useState(false)
+  return (
+    <>
+      <LinkRow
+        label="Add the home-screen widget"
+        onPress={() => {
+          requestPinWidget({ widgetName: 'ClassStatus' })
+            .then((ok) => setManual(!ok))
+            .catch(() => setManual(true))
+        }}
+      />
+      {manual ? (
+        <Muted>Long-press your home screen, tap Widgets, and drag Graduates onto it.</Muted>
+      ) : null}
+    </>
   )
 }
 

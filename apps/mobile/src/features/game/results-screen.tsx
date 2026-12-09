@@ -9,6 +9,7 @@ import { errorText } from '@/features/api/api'
 import { OpenClass, useNow } from '@/features/game/class-screen'
 import { useClass } from '@/features/game/data-access'
 import { localTime, ratioChange, utcTime } from '@/features/game/format'
+import { ShareResult } from '@/features/game/share-card'
 import { callWord, OutcomeLine } from '@/features/game/ui/evidence-card'
 import { PricePathChart } from '@/features/game/ui/price-path'
 import {
@@ -88,8 +89,10 @@ export function ResultsScreen({ id }: { id: number }) {
             <Body>
               Results at {localTime(cls.settlesAt)} your time ({utcTime(cls.settlesAt)}).
             </Body>
+            {lock ? <Muted>You can share your result once the class settles.</Muted> : null}
           </Panel>
         ) : null}
+        {settled && score && lock ? <ShareResult cls={cls} lock={lock} score={score} /> : null}
 
         {cls.cards.map((c, i) => {
           const mine = (lock?.calls[i] ?? null) as Call | null

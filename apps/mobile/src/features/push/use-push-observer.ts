@@ -9,6 +9,7 @@ import { useEffect } from 'react'
 
 import { syncPushRegistration } from '@/features/push/data-access'
 import { configureNotifications, ensureChannels } from '@/features/push/push'
+import { refreshWidgets } from '@/widget/widget-task-handler'
 
 configureNotifications()
 
@@ -33,6 +34,7 @@ export function usePushObserver() {
       void qc.invalidateQueries({ queryKey: ['class'] })
       void qc.invalidateQueries({ queryKey: ['me'] })
       void qc.invalidateQueries({ queryKey: ['boards'] })
+      void refreshWidgets().catch(() => undefined)
     })
     return () => {
       tapped.remove()

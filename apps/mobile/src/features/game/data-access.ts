@@ -41,6 +41,7 @@ import * as Linking from 'expo-linking'
 import { $session, api, ApiError, setSession, useSession } from '@/features/api/api'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { forgetPushOnSignOut } from '@/features/push/data-access'
+import { refreshWidgets } from '@/widget/widget-task-handler'
 
 // Queries
 
@@ -153,6 +154,7 @@ export function useSignIn() {
           void qc.invalidateQueries({ queryKey: queryKeys.me })
           void qc.invalidateQueries({ queryKey: queryKeys.boards })
         })
+      void refreshWidgets().catch(() => undefined)
     },
   })
 }
@@ -178,7 +180,10 @@ export function useSignOut() {
       setSession(null)
       await wallet.disconnect().catch(() => undefined)
     },
-    onSuccess: () => qc.invalidateQueries(),
+    onSuccess: () => {
+      void qc.invalidateQueries()
+      void refreshWidgets().catch(() => undefined)
+    },
   })
 }
 
@@ -214,7 +219,10 @@ export function useLock(cls: ClassView | null) {
       const res = await api.lock(cls.id, { message, signature: toBase64(signatureFrom(signed, bytes)) })
       return res.lock
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['class'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['class'] })
+      void refreshWidgets().catch(() => undefined)
+    },
   })
 }
 

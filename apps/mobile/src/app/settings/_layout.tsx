@@ -44,6 +44,7 @@ export default function SettingsLayout() {
           title: 'Notifications',
         }}
       />
+      <Stack.Screen name="widget" options={{ title: 'Previews' }} />
       <Stack.Screen
         name="cluster"
         options={{

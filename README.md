@@ -6,7 +6,7 @@ A game for Solana phones. Every 12 hours, Graduates serves a class of five token
 
 Built for the Long Tail hackathon (CoinGecko API x Superteam), Seeker Mobile Apps track. The app starts from the official solana-mobile `expo-kit-wallet` template; everything else in this repository was written from 9 Dec 2026.
 
-Status: in development. The graduation recorder, the class engine, boards, push notifications, the Seeker league check and the ledger program on devnet are live, and the app's class deck, lock, seal, practice, results, boards, Seeker league and notification settings run on a development build. Class 1 opens Thu 10 Dec 2026 at 13:00 UTC.
+Status: in development. The graduation recorder, the class engine, boards, push notifications, the Seeker league check and the ledger program on devnet are live, and the app's class deck, lock, seal, practice, results, boards, Seeker league, notification settings, home-screen widget and share card run on a development build. Class 1 opens Thu 10 Dec 2026 at 13:00 UTC.
 
 ## Repository
 
