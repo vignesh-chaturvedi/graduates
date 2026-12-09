@@ -1,5 +1,6 @@
 // Public API for the app. Every response is JSON; user traffic never reaches CoinGecko.
 
+import { deletePlayer } from './account';
 import { decodeSignature, issueNonce, lockCalls, sessionWallet, signIn, type Purpose } from './auth';
 import { leaderboard } from './boards';
 import { checkSeal, drip, findSealTransaction } from './chain';
@@ -236,6 +237,12 @@ export async function handleApi(
       return 'ok' in r ? error(r.status, r.code, r.error) : json(r);
     }
     return error(404, 'not_found', 'no such route');
+  }
+
+  if (method === 'DELETE' && path === '/v1/me') {
+    const wallet = await sessionWallet(DB, request, now);
+    if (!wallet) return error(401, 'no_session', 'sign in first');
+    return json({ deleted: true, rows: await deletePlayer(DB, wallet) });
   }
 
   if (method === 'GET' && path === '/v1/me') {

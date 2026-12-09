@@ -20,6 +20,8 @@ theme switch are the template's; the game itself (everything under `src/features
 | Me (`/me`) | Sign in with Solana, your `.skr` name, your Seeker league standing (checked by the server on mainnet right after sign-in, and again on request), streak, record against the House and class history |
 | Notifications (`/settings/notifications`) | Push on or off, what to send, quiet hours in your own time and a test push |
 | Data sources (`/me/sources`) | Every CoinGecko endpoint the game uses, the rules and the attribution |
+| Privacy and Terms (`/me/privacy`, `/me/terms`) | The privacy policy and terms of use, the same text the API serves at `/privacy` and `/terms` |
+| Delete my data (in Me) | After a confirmation, deletes everything the server holds about the wallet, then the session, push registration and widget data on the phone |
 
 Every route is also a deep link: `graduates://class/current`, `graduates://class/{id}`, `graduates://reveal/{id}`,
 `graduates://boards` and `graduates://settings/notifications`. The three tabs sit at the bottom of a root stack; every

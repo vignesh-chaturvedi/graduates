@@ -18,6 +18,8 @@ export default function MeLayout() {
     >
       <Stack.Screen name="index" options={{ headerShown: false, title: 'Me' }} />
       <Stack.Screen name="sources" options={{ title: 'Data sources' }} />
+      <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
+      <Stack.Screen name="terms" options={{ title: 'Terms' }} />
     </Stack>
   )
 }

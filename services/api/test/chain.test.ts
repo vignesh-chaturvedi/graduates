@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { matchSeal } from '../src/chain';
 import { fillPushText } from '../src/push';
+import { legalPage, legalResponse } from '../src/legal-pages';
 import { SEAL_LAYOUT, base58Encode, toHex } from '../src/shared';
 
 const player = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
@@ -61,5 +62,23 @@ describe('push text', () => {
     expect(fillPushText('Class 6 locks in {left}', 6, C6 + 6 * 3600)).toBe('Class 6 locks in 6 hours');
     expect(fillPushText('Class 6 locks in {left}', 6, C6 + 11 * 3600 + 20 * 60)).toBe('Class 6 locks in 1 hour');
     expect(fillPushText('No placeholders.', 6, C6)).toBe('No placeholders.');
+  });
+});
+
+describe('legal pages', () => {
+  it('serves both documents as escaped HTML with the attribution', () => {
+    const privacy = legalResponse('/privacy');
+    const terms = legalResponse('/terms');
+    expect(privacy?.headers.get('content-type')).toContain('text/html');
+    expect(terms).not.toBeNull();
+    expect(legalResponse('/other')).toBeNull();
+  });
+
+  it('escapes the text', () => {
+    const html = legalPage({ title: 'A <b> & "c"', updated: 'today', intro: "it's", sections: [{ heading: 'h', paragraphs: ['<script>'] }] });
+    expect(html).toContain('A &lt;b&gt; &amp; &quot;c&quot;');
+    expect(html).toContain('&lt;script&gt;');
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('Powered by Coingecko API');
   });
 });

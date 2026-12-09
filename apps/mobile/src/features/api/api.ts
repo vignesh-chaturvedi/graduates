@@ -140,6 +140,7 @@ export const api = {
   pushOff: () => request<PushSettings>('DELETE', '/v1/push'),
   pushTest: () => request<PushTestResponse>('POST', '/v1/push/test', {}),
   seeker: () => request<SeekerStatus>('GET', '/v1/seeker'),
+  deleteMe: () => request<{ deleted: true }>('DELETE', '/v1/me'),
   seekerVerify: () => request<SeekerStatus>('POST', '/v1/seeker/verify', {}),
 }
 

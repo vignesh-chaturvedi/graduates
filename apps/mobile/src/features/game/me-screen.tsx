@@ -4,12 +4,12 @@
 import type { SeekerStatus } from '@graduates/shared'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
-import { Linking, Platform, Pressable, ScrollView, View } from 'react-native'
+import { Alert, Linking, Platform, Pressable, ScrollView, View } from 'react-native'
 import { requestPinWidget } from 'react-native-android-widget'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { errorText, useSession } from '@/features/api/api'
-import { useMe, useSeekerVerify, useSignIn, useSignOut, useSources } from '@/features/game/data-access'
+import { useDeleteMyData, useMe, useSeekerVerify, useSignIn, useSignOut, useSources } from '@/features/game/data-access'
 import { shortAddress } from '@/features/game/format'
 import {
   Attribution,
@@ -49,11 +49,28 @@ export function MeScreen() {
   const me = useMe()
   const signIn = useSignIn()
   const signOut = useSignOut()
+  const deleteData = useDeleteMyData()
   const router = useRouter()
+
+  const confirmDelete = () =>
+    Alert.alert(
+      'Delete your data?',
+      'This removes your calls, scores, streak, notification settings and sign-in from Graduates, and cannot be undone. Seals already on Solana devnet stay there.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => deleteData.mutate() },
+      ],
+    )
 
   return (
     <Shell>
       <Display>Me</Display>
+      {deleteData.isSuccess && !session ? (
+        <Panel>
+          <Strong>Your data was deleted</Strong>
+          <Muted>Graduates no longer holds anything about that wallet. You can sign in again to start fresh.</Muted>
+        </Panel>
+      ) : null}
       {!session ? (
         <Panel>
           <Title>Sign in with your wallet</Title>
@@ -126,12 +143,16 @@ export function MeScreen() {
             </>
           ) : null}
           <Button kind="secondary" label="Sign out" busy={signOut.isPending} onPress={() => signOut.mutate()} />
+          {deleteData.error ? <ErrorBox message={errorText(deleteData.error)} /> : null}
+          <Button kind="ghost" label="Delete my data" busy={deleteData.isPending} onPress={confirmDelete} />
         </>
       )}
       <Panel>
         <LinkRow label="Notifications" onPress={() => router.push('/settings/notifications')} />
         {Platform.OS === 'android' ? <AddWidgetRow /> : null}
         <LinkRow label="Data sources" onPress={() => router.push('/me/sources')} />
+        <LinkRow label="Privacy" onPress={() => router.push('/me/privacy')} />
+        <LinkRow label="Terms" onPress={() => router.push('/me/terms')} />
         <LinkRow label="Wallet and cluster" onPress={() => router.push('/wallet')} />
         <LinkRow label="Wallet tools" onPress={() => router.push('/tools')} />
         <LinkRow label="Settings" onPress={() => router.push('/settings')} />

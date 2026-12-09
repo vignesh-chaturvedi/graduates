@@ -28,6 +28,10 @@ Status: in development. The graduation recorder, the class engine, boards, push 
 
 When a class opens, the oracle writes its slate hash; 24 hours later it writes the outcomes. A player's seal stores the SHA-256 of their signed lock message, so anyone can check a lock against the chain.
 
+## Privacy and terms
+
+[Privacy Policy](https://graduates-api.vigneshchaturvedi.workers.dev/privacy) and [Terms of Use](https://graduates-api.vigneshchaturvedi.workers.dev/terms). The app shows the same text, and Me, Delete my data removes everything the server holds about a wallet.
+
 ## Data
 
 Powered by [Coingecko API](https://www.coingecko.com/en/api/). Onchain data from [GeckoTerminal](https://www.geckoterminal.com). The CoinGecko key lives only in the Worker's secrets; the app never calls CoinGecko directly and ships no key.

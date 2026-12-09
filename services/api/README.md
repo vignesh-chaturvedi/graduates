@@ -48,6 +48,10 @@ Seeker checks run only on the server, against mainnet through `MAINNET_RPC_URL` 
 - **What counts.** In the Seeker league a class counts only if the player locked it while their claim stood (`locks.locked_at >= players.sgt_verified_at`), so moving a token between wallets cannot carry results that were already known.
 - **.skr names.** Only the wallet's primary name counts, because anyone can send a name to a wallet. It is looked up at most once an hour (on `GET /v1/me` and on verify), found or not, and boards show it beside the address.
 
+## Player data
+
+`DELETE /v1/me` (Me, Delete my data in the app) removes every row about the wallet. Retention follows the privacy policy: the Pusher prunes once an hour, deleting push records after 30 days, clearing drip IP addresses after 7 days, and removing expired nonces and sessions. The privacy policy and terms live in `packages/shared/src/legal.ts`, so the app screens and the `/privacy` and `/terms` pages always say the same thing.
+
 ## Credits
 
 Roughly 1,300 to 1,600 a day at the graduation rate seen on 9 Dec (several a minute in bursts): graduations on the stream (0.1 credit each), a batched pools call about every 3 minutes, Token Info only for viable graduates, one megafilter call every 5 minutes, about 30 a day for classes and about 2 per practice card. A daily cap (`DAILY_CREDIT_CAP`, default 3,000) pauses the recorder and practice if something misbehaves; classes keep a 10% reserve above it. App traffic never calls CoinGecko.
@@ -107,6 +111,8 @@ npm run db:migrate:local && npm run dev    # then open /v1/health
 | `POST /v1/class/:id/seal` | Session | `{ signature? }` after the wallet sends `seal`: reads the Seal account on devnet and checks it holds this lock's hash. 202 while the transaction is still landing |
 | `POST /v1/drip` | Session | 0.01 devnet SOL for a seal, once per wallet per UTC day (skipped when the wallet already has enough) |
 | `GET /v1/me` | Session | Streak, totals, record against the House, history, `.skr` name and Seeker league standing (`seekerLeague`) |
+| `DELETE /v1/me` | Session | Deletes everything the server holds about the wallet, in one transaction: player row, sessions, locks, scores, push records, drips and nonces. Seals on Solana stay there |
+| `GET /privacy`, `GET /terms` | None | The privacy policy and terms of use as web pages, from the same text the app shows (`packages/shared/src/legal.ts`) |
 | `GET /v1/seeker` | Session | The player's Seeker league standing: `verified`, `none`, `moved` or `unchecked`, with the token's mint and number |
 | `POST /v1/seeker/verify` | Session | Checks the wallet's Genesis Tokens on mainnet and claims one; answers from the last check if it was under 15 seconds ago |
 | `GET /v1/leaderboard` | Optional | `?league=global\|seeker&period=week\|class\|all`, with `&week=<Monday 00:00 UTC>` or `&class=<id>` to page. Ranked rows (ties share a rank on equal points and correct calls), the signed-in player's own row, and the week or class to page to. A class counts in the week it opens; pre-season classes 1 to 3 have class boards but count toward no week or the season; test classes never count |

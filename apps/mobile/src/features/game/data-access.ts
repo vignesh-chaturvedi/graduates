@@ -41,6 +41,8 @@ import * as Linking from 'expo-linking'
 import { $session, api, ApiError, setSession, useSession } from '@/features/api/api'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 import { forgetPushOnSignOut } from '@/features/push/data-access'
+import { rememberRegistered } from '@/features/push/push'
+import { clearWidgetData } from '@/widget/widget-data'
 import { refreshWidgets } from '@/widget/widget-task-handler'
 
 // Queries
@@ -154,6 +156,28 @@ export function useSignIn() {
           void qc.invalidateQueries({ queryKey: queryKeys.me })
           void qc.invalidateQueries({ queryKey: queryKeys.boards })
         })
+      void refreshWidgets().catch(() => undefined)
+    },
+  })
+}
+
+/**
+ * Deletes everything the server holds about this wallet, then what this phone keeps about it: the
+ * session, the push registration and the widget's last read. Seals on Solana stay where they are.
+ */
+export function useDeleteMyData() {
+  const wallet = useMobileWallet()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      await api.deleteMe()
+      rememberRegistered(null)
+      clearWidgetData()
+      setSession(null)
+      await wallet.disconnect().catch(() => undefined)
+    },
+    onSuccess: () => {
+      qc.clear()
       void refreshWidgets().catch(() => undefined)
     },
   })

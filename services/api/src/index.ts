@@ -1,5 +1,6 @@
 import { handleAdmin } from './admin';
 import { pusherStub, recorderStub, type Env } from './env';
+import { legalResponse } from './legal-pages';
 import { handleApi } from './routes';
 
 export { Pusher } from './pusher';
@@ -25,8 +26,12 @@ export default {
         pusher: await statusOf(pusherStub(env)),
       }));
     }
+    if (request.method === 'GET') {
+      const page = legalResponse(url.pathname);
+      if (page) return page;
+    }
     if (request.method === 'GET' && url.pathname === '/') {
-      return Response.json({ name: 'graduates-api', health: '/v1/health', sources: '/v1/sources' });
+      return Response.json({ name: 'graduates-api', health: '/v1/health', sources: '/v1/sources', privacy: '/privacy', terms: '/terms' });
     }
     return Response.json({ error: 'not found', code: 'not_found' }, { status: 404 });
   },

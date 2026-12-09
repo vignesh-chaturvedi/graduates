@@ -76,6 +76,9 @@ export function widgetDataFrom(current: CurrentClassResponse, me: MeResponse | n
   }
 }
 
+/** Forgets the stored read, as part of deleting the player's data from this phone. */
+export const clearWidgetData = () => store.remove(KEY)
+
 export function lastWidgetData(): WidgetData | null {
   try {
     const raw = store.getString(KEY)
