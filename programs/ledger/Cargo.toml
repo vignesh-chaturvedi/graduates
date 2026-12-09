@@ -1,0 +1,35 @@
+[package]
+name = "graduates-ledger"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Graduates on-chain ledger: classes with slate hashes and outcomes, and one seal per player per class."
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+pinocchio = { version = "0.11", features = ["cpi"] }
+pinocchio-system = "0.6"
+
+# PDA helpers use syscalls on-chain; host builds (tests) need the curve25519 implementation.
+[target.'cfg(not(target_os = "solana"))'.dependencies]
+solana-address = { version = "2.9", features = ["curve25519"] }
+
+[dev-dependencies]
+mollusk-svm = "0.18"
+solana-account = "5"
+solana-instruction = "4"
+solana-pubkey = { version = "4.4", features = ["curve25519"] }
+# Mollusk 0.18.1 is built against the 4.4 runtime crates; 4.5 moved to solana-message 6.
+solana-program-runtime = "~4.4"
+solana-svm = "~4.4"
+solana-bpf-loader-program = "~4.4"
+solana-syscalls = "~4.4"
+solana-system-program = "~4.4"
+solana-compute-budget = "~4.4"
+solana-transaction-context = "~4.4"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
