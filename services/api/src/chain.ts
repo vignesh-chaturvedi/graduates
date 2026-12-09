@@ -10,6 +10,9 @@ import {
   createKeyPairSignerFromBytes,
   createSolanaRpc,
   createTransactionMessage,
+  estimateAndSetResourceLimitsFactory,
+  estimateResourceLimitsFactory,
+  fillTransactionMessageProvisoryResourceLimits,
   getAddressEncoder,
   getBase64EncodedWireTransaction,
   getProgramDerivedAddress,
@@ -82,14 +85,32 @@ export async function readLedgerAccount(rpc: SolanaRpc, at: Address): Promise<Ui
   return fromBase64(value.data[0]);
 }
 
+const DATA_PAGE = 32 * 1024;
+type Estimator = ReturnType<typeof estimateResourceLimitsFactory>;
+
+/** v1 limits left unset are zero, so measure both by simulation, then add 20% compute and round data up to a 32 KiB page. */
+function withHeadroom(estimate: Estimator): Estimator {
+  return (async (message: Parameters<Estimator>[0], config?: Parameters<Estimator>[1]) => {
+    const r = await estimate(message, config);
+    return {
+      ...r,
+      computeUnitLimit: Math.ceil(r.computeUnitLimit * 1.2) + 1_000,
+      loadedAccountsDataSizeLimit: Math.ceil(((r.loadedAccountsDataSizeLimit ?? 0) + 1_024) / DATA_PAGE) * DATA_PAGE,
+    };
+  }) as Estimator;
+}
+
 async function sendOne(rpc: SolanaRpc, payer: KeyPairSigner, ix: Instruction): Promise<string> {
   const { value: latest } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
-  const message = pipe(
-    createTransactionMessage({ version: 1 }),
-    (m) => setTransactionMessageFeePayerSigner(payer, m),
-    (m) => setTransactionMessageLifetimeUsingBlockhash(latest, m),
-    (m) => appendTransactionMessageInstruction(ix, m),
+  const draft = fillTransactionMessageProvisoryResourceLimits(
+    pipe(
+      createTransactionMessage({ version: 1 }),
+      (m) => setTransactionMessageFeePayerSigner(payer, m),
+      (m) => setTransactionMessageLifetimeUsingBlockhash(latest, m),
+      (m) => appendTransactionMessageInstruction(ix, m),
+    ),
   );
+  const message = await estimateAndSetResourceLimitsFactory(withHeadroom(estimateResourceLimitsFactory({ rpc })))(draft);
   const signed = await signTransactionMessageWithSigners(message);
   await rpc
     .sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: 'base64', preflightCommitment: 'confirmed' })

@@ -9,7 +9,8 @@
     "db:migrate:remote": "wrangler d1 migrations apply graduates --remote",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "ledger": "esbuild scripts/ledger-admin.ts --bundle --platform=node --format=esm --packages=external --outfile=.wrangler/ledger-admin.mjs --log-level=warning && node .wrangler/ledger-admin.mjs"
+    "ledger": "esbuild scripts/ledger-admin.ts --bundle --platform=node --format=esm --packages=external --outfile=.wrangler/ledger-admin.mjs --log-level=warning && node .wrangler/ledger-admin.mjs",
+    "ledger:smoke": "esbuild scripts/ledger-smoke.ts --bundle --platform=node --format=esm --packages=external --outfile=.wrangler/ledger-smoke.mjs --log-level=warning && node .wrangler/ledger-smoke.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261207.1",

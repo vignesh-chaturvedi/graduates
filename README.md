@@ -6,14 +6,27 @@ A game for Solana phones. Every 12 hours, Graduates serves a class of five token
 
 Built for the Long Tail hackathon (CoinGecko API x Superteam), Seeker Mobile Apps track. The app starts from the official solana-mobile `expo-kit-wallet` template; everything else in this repository was written from 9 Dec 2026.
 
-Status: in development. The graduation recorder is live; the game loop is being built.
+Status: in development. The graduation recorder, the class engine and the ledger program on devnet are live; the app's game screens are being built. Class 1 opens Thu 10 Dec 2026 at 13:00 UTC.
 
 ## Repository
 
 | Path | What it is |
 |---|---|
 | `apps/mobile` | The Android app: Expo SDK 58 and React Native, with Mobile Wallet Adapter through `@wallet-ui/react-native-kit` |
-| `services/api` | A Cloudflare Worker with D1 and a Durable Object. It records every Solana launchpad graduation from CoinGecko's OnchainNewToken stream and snapshots each one an hour later. Rounds, sign-in and the game API come next. See [services/api/README.md](services/api/README.md). |
+| `services/api` | A Cloudflare Worker with D1 and a Durable Object. It records every Solana launchpad graduation from CoinGecko's OnchainNewToken stream, builds, opens and settles the classes, settles practice cards, and serves sign-in, locks and seals to the app. See [services/api/README.md](services/api/README.md). |
+| `packages/shared` | The game's rules, signed message formats, ledger layouts and API types, used by the Worker and the app. See [packages/shared/README.md](packages/shared/README.md). |
+| `programs/ledger` | `graduates_ledger`, a Pinocchio program on devnet: each class's slate hash and outcomes, and one seal per player per class. See [programs/ledger/README.md](programs/ledger/README.md). |
+| `brand` | Logo, app icon, wordmarks and the brand guide ([brand.md](brand.md)) |
+
+## On chain
+
+| | Address |
+|---|---|
+| Program (devnet) | [`HiSGzWS9xzccUCWNtL1AXoLNepDuqd5Xb6CToEqbjXgs`](https://explorer.solana.com/address/HiSGzWS9xzccUCWNtL1AXoLNepDuqd5Xb6CToEqbjXgs?cluster=devnet) |
+| Config | [`HepNktTnv1Y5zZdsmp5kLmMi58G67y3r9FXBQDQjUZY6`](https://explorer.solana.com/address/HepNktTnv1Y5zZdsmp5kLmMi58G67y3r9FXBQDQjUZY6?cluster=devnet) |
+| Oracle | [`687S1WrRfohrHzFeum3W8WXXiqiWShzQBqWZY7bnd9We`](https://explorer.solana.com/address/687S1WrRfohrHzFeum3W8WXXiqiWShzQBqWZY7bnd9We?cluster=devnet) |
+
+When a class opens, the oracle writes its slate hash; 24 hours later it writes the outcomes. A player's seal stores the SHA-256 of their signed lock message, so anyone can check a lock against the chain.
 
 ## Data
 
@@ -22,8 +35,14 @@ Powered by [Coingecko API](https://www.coingecko.com/en/api/). Onchain data from
 ## Running it
 
 ```bash
+# Rules
+cd packages/shared && npm install && npm run typecheck && npm test
+
 # API (needs no key for local checks)
 cd services/api && npm install && npm run typecheck && npm test
+
+# Ledger program (Anza CLI; Mollusk needs Rust 1.99.1)
+cd programs/ledger && cargo build-sbf && SBF_OUT_DIR=$PWD/target/deploy cargo +1.99.1 test
 
 # App (needs a development build on an Android phone or emulator)
 cd apps/mobile && npm install && npx expo start --dev-client

@@ -18,6 +18,9 @@ import {
   createKeyPairSignerFromBytes,
   createSolanaRpc,
   createTransactionMessage,
+  estimateAndSetResourceLimitsFactory,
+  estimateResourceLimitsFactory,
+  fillTransactionMessageProvisoryResourceLimits,
   getAddressEncoder,
   getBase64EncodedWireTransaction,
   getProgramDerivedAddress,
@@ -60,9 +63,24 @@ async function configAddress() {
   return (await getProgramDerivedAddress({ programAddress: PROGRAM, seeds: configSeeds() }))[0];
 }
 
+const DATA_PAGE = 32 * 1024;
+type Estimator = ReturnType<typeof estimateResourceLimitsFactory>;
+
+/** v1 limits left unset are zero, so measure both by simulation, then add 20% compute and round data up to a 32 KiB page. */
+function withHeadroom(estimate: Estimator): Estimator {
+  return (async (message: Parameters<Estimator>[0], config?: Parameters<Estimator>[1]) => {
+    const r = await estimate(message, config);
+    return {
+      ...r,
+      computeUnitLimit: Math.ceil(r.computeUnitLimit * 1.2) + 1_000,
+      loadedAccountsDataSizeLimit: Math.ceil(((r.loadedAccountsDataSizeLimit ?? 0) + 1_024) / DATA_PAGE) * DATA_PAGE,
+    };
+  }) as Estimator;
+}
+
 async function send(payer: KeyPairSigner, ix: Instruction): Promise<string> {
   const { value: latest } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
-  const signed = await signTransactionMessageWithSigners(
+  const draft = fillTransactionMessageProvisoryResourceLimits(
     pipe(
       createTransactionMessage({ version: 1 }),
       (m) => setTransactionMessageFeePayerSigner(payer, m),
@@ -70,6 +88,8 @@ async function send(payer: KeyPairSigner, ix: Instruction): Promise<string> {
       (m) => appendTransactionMessageInstruction(ix, m),
     ),
   );
+  const message = await estimateAndSetResourceLimitsFactory(withHeadroom(estimateResourceLimitsFactory({ rpc })))(draft);
+  const signed = await signTransactionMessageWithSigners(message);
   const sig = getSignatureFromTransaction(signed);
   await rpc.sendTransaction(getBase64EncodedWireTransaction(signed), { encoding: 'base64', preflightCommitment: 'confirmed' }).send();
   for (let i = 0; i < 30; i += 1) {
@@ -153,5 +173,7 @@ async function main() {
 
 main().catch((e: unknown) => {
   console.error(e instanceof Error ? e.message : e);
+  const ctx = (e as { context?: unknown; cause?: unknown }).context ?? (e as { cause?: unknown }).cause;
+  if (ctx) console.error(JSON.stringify(ctx, (_k, v) => (typeof v === "bigint" ? v.toString() : v), 2).slice(0, 3000));
   process.exit(1);
 });

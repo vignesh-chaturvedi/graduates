@@ -5,7 +5,7 @@ A small Pinocchio program that puts the game's two promises on Solana:
 1. **Classes are fixed in advance.** When a class opens, the oracle writes the slate hash (SHA-256 of the class number, its five sorted mints and its open time), the open time and the lock time. Twenty-four hours later it writes which cards survived.
 2. **Calls are made before the outcome.** Before a class locks, a player writes the SHA-256 of their signed lock message. The calls stay private, but anyone can later hash the published lock message and compare it with the seal, whose timestamp comes from the cluster clock.
 
-Program ID (devnet): `HiSGzWS9xzccUCWNtL1AXoLNepDuqd5Xb6CToEqbjXgs`
+Program ID (devnet): [`HiSGzWS9xzccUCWNtL1AXoLNepDuqd5Xb6CToEqbjXgs`](https://explorer.solana.com/address/HiSGzWS9xzccUCWNtL1AXoLNepDuqd5Xb6CToEqbjXgs?cluster=devnet), deployed 9 Dec 2026 with the admin as upgrade authority. Config: [`HepNktTnv1Y5zZdsmp5kLmMi58G67y3r9FXBQDQjUZY6`](https://explorer.solana.com/address/HepNktTnv1Y5zZdsmp5kLmMi58G67y3r9FXBQDQjUZY6?cluster=devnet).
 
 ## Accounts
 
@@ -56,3 +56,5 @@ SBF_OUT_DIR=$PWD/target/deploy cargo +1.99.1 test
 Mollusk 0.18.1 needs Rust 1.99.1 and the 4.4 runtime crates, which `Cargo.toml` pins for tests only.
 
 The tests run each instruction in Mollusk against the built program, covering admin and oracle checks, PDA checks, the seal window, settlement timing and rules, rent refunds and oracle rotation.
+
+On devnet, `npm run ledger:smoke` in `services/api` drives the deployed program through the Worker's own instruction builders: it opens two throwaway classes (ids above 1,000,000), seals one from a fresh wallet, settles the other, and checks every account. `npm run ledger -- status` shows the config and balances. All transactions are v1, with compute and loaded-data limits measured by simulation.
