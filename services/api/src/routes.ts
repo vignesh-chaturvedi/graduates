@@ -1,7 +1,7 @@
 // Public API for the app. Every response is JSON; user traffic never reaches CoinGecko.
 
 import { decodeSignature, issueNonce, lockCalls, sessionWallet, signIn, type Purpose } from './auth';
-import { checkSeal, drip } from './chain';
+import { checkSeal, drip, findSealTransaction } from './chain';
 import { PRACTICE_WINDOW_SEC, getClass } from './classes';
 import * as db from './db';
 import { nowSec, utcDay, type Env } from './env';
@@ -109,7 +109,13 @@ export async function handleApi(
 
   if (method === 'GET' && path === '/v1/health') {
     const stats = await db.health(DB, now, utcDay(now));
-    return json({ ok: true, now: new Date(now * 1000).toISOString(), recorder: await recorderStatus(), ...stats });
+    return json({
+      ok: true,
+      now: new Date(now * 1000).toISOString(),
+      version: env.CF_VERSION_METADATA?.id ?? null,
+      recorder: await recorderStatus(),
+      ...stats,
+    });
   }
 
   if (method === 'GET' && path === '/v1/sources') return json(SOURCES);
@@ -165,11 +171,12 @@ export async function handleApi(
       if (!wallet) return error(401, 'no_session', 'sign in first');
       const body = (await readBody(request)) ?? {};
       const lock = await DB.prepare(
-        `SELECT calls, locked_at, multiplier, lock_hash, seal_sig FROM locks WHERE class_id = ?1 AND wallet = ?2`,
+        `SELECT calls, locked_at, multiplier, lock_hash, seal_sig, sealed_at FROM locks WHERE class_id = ?1 AND wallet = ?2`,
       )
         .bind(id, wallet)
-        .first<{ calls: string; locked_at: number; multiplier: number; lock_hash: string; seal_sig: string | null }>();
+        .first<Parameters<typeof myLock>[0]>();
       if (!lock) return error(409, 'not_locked', 'lock your calls before sealing them');
+      if (lock.sealed_at !== null && lock.seal_sig !== null) return json({ lock: myLock(lock) });
       let check: Awaited<ReturnType<typeof checkSeal>>;
       try {
         check = await checkSeal(env, id, wallet, lock.lock_hash);
@@ -178,14 +185,16 @@ export async function handleApi(
       }
       if (check.status === 'pending') return json({ pending: true }, 202);
       if (check.status === 'mismatch') return error(409, 'seal_mismatch', check.reason);
+      // The chain says which transaction made the seal; the app's own report is only a fallback.
       const sigBytes = decodeSignature(body.signature);
-      const sealSig = sigBytes ? base58Encode(sigBytes) : lock.seal_sig;
+      const sealSig =
+        (await findSealTransaction(env, id, wallet).catch(() => null)) ?? (sigBytes ? base58Encode(sigBytes) : lock.seal_sig);
       await DB.prepare(
-        `UPDATE locks SET seal_sig = ?3, seal_cluster = 'devnet', sealed_at = ?4 WHERE class_id = ?1 AND wallet = ?2`,
+        `UPDATE locks SET seal_sig = ?3, seal_cluster = 'devnet', sealed_at = ?4, seal_checked = 1 WHERE class_id = ?1 AND wallet = ?2`,
       )
         .bind(id, wallet, sealSig, check.sealedAt)
         .run();
-      return json({ lock: myLock({ ...lock, seal_sig: sealSig }) });
+      return json({ lock: myLock({ ...lock, seal_sig: sealSig, sealed_at: check.sealedAt }) });
     }
   }
 

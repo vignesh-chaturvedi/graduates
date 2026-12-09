@@ -49,6 +49,8 @@ import {
 } from './shared';
 
 export const DEFAULT_RPC = 'https://api.devnet.solana.com';
+/** Devnet's genesis hash. Nothing is sent through an RPC that reports any other cluster. */
+export const DEVNET_GENESIS_HASH = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
 const PROGRAM = address(LEDGER_PROGRAM_ID);
 const SYSTEM = address(SYSTEM_PROGRAM_ID);
 /** After sending, give the transaction this long to land before reading the account again. */
@@ -57,7 +59,56 @@ const CONFIRM_WAIT_SEC = 45;
 const ERROR_WAIT_SEC = 600;
 
 type SolanaRpc = ReturnType<typeof createSolanaRpc>;
-export const rpcFor = (env: Env): SolanaRpc => createSolanaRpc(env.SOLANA_RPC_URL || DEFAULT_RPC);
+
+/** An error's message, kept short, with the RPC URL (which can carry a key) taken out. */
+function errText(e: unknown, env?: Env): string {
+  let text = e instanceof Error ? e.message : String(e);
+  if (env?.SOLANA_RPC_URL) text = text.split(env.SOLANA_RPC_URL).join('[rpc url]');
+  return text.replace(/(api[-_]?key=)[^&\s'"]+/gi, '$1[hidden]').slice(0, 300);
+}
+
+const rpcs = new Map<string, SolanaRpc>();
+/** One client per URL for the isolate's life, so the cluster check runs once per URL. */
+export function rpcFor(env: Env): SolanaRpc {
+  const url = env.SOLANA_RPC_URL || DEFAULT_RPC;
+  let rpc = rpcs.get(url);
+  if (!rpc) {
+    rpc = createSolanaRpc(url);
+    rpcs.set(url, rpc);
+  }
+  return rpc;
+}
+
+export type RpcCheck = {
+  configured: boolean;
+  host: string;
+  ok: boolean;
+  devnet?: boolean;
+  slot?: string;
+  ms: number;
+  error?: string;
+};
+
+/** Which RPC the Worker uses (its host only, never the key) and whether it answers as devnet. */
+export async function rpcCheck(env: Env): Promise<RpcCheck> {
+  const url = env.SOLANA_RPC_URL || DEFAULT_RPC;
+  const configured = Boolean(env.SOLANA_RPC_URL);
+  let host = 'not a valid URL';
+  try {
+    host = new URL(url).host;
+  } catch {
+    return { configured, host, ok: false, ms: 0, error: 'SOLANA_RPC_URL is not a valid URL' };
+  }
+  const started = Date.now();
+  try {
+    const rpc = rpcFor(env);
+    const devnet = (await genesisOf(rpc)) === DEVNET_GENESIS_HASH;
+    const slot = await rpc.getSlot({ commitment: 'confirmed' }).send();
+    return { configured, host, ok: true, devnet, slot: slot.toString(), ms: Date.now() - started };
+  } catch (e) {
+    return { configured, host, ok: false, ms: Date.now() - started, error: errText(e, env) };
+  }
+}
 
 let oracleCache: { raw: string; signer: KeyPairSigner } | null = null;
 
@@ -100,7 +151,18 @@ function withHeadroom(estimate: Estimator): Estimator {
   }) as Estimator;
 }
 
+const checkedClusters = new Map<SolanaRpc, string>();
+
+async function genesisOf(rpc: SolanaRpc): Promise<string> {
+  const known = checkedClusters.get(rpc);
+  if (known) return known;
+  const hash = String(await rpc.getGenesisHash().send());
+  checkedClusters.set(rpc, hash);
+  return hash;
+}
+
 async function sendOne(rpc: SolanaRpc, payer: KeyPairSigner, ix: Instruction): Promise<string> {
+  if ((await genesisOf(rpc)) !== DEVNET_GENESIS_HASH) throw new Error('SOLANA_RPC_URL does not point at devnet, so nothing was sent');
   const { value: latest } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
   const draft = fillTransactionMessageProvisoryResourceLimits(
     pipe(
@@ -146,10 +208,6 @@ export async function settleClassInstruction(oracle: Address, id: number, outcom
   };
 }
 
-type ChainClassRow = ClassRow & { chain_opened: number; chain_settled: number };
-
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 300);
-
 /**
  * Brings one class's on-chain state in line with D1: open_class once its slate is fixed and it has
  * opened, settle_class once it has settled. Returns null when nothing is due or no oracle is set.
@@ -166,7 +224,7 @@ export async function chainJob(env: Env, now: number): Promise<JobSummary | null
      ORDER BY id LIMIT 1`,
   )
     .bind(now)
-    .first<ChainClassRow>();
+    .first<ClassRow>();
   if (!cls) return null;
   const rpc = rpcFor(env);
   try {
@@ -207,7 +265,7 @@ export async function chainJob(env: Env, now: number): Promise<JobSummary | null
     }
     return null;
   } catch (e) {
-    const error = errText(e);
+    const error = errText(e, env);
     await DB.prepare(`UPDATE classes SET chain_attempt_at = ?2, chain_error = ?3 WHERE id = ?1`)
       .bind(cls.id, now + ERROR_WAIT_SEC, error)
       .run();
@@ -217,16 +275,91 @@ export async function chainJob(env: Env, now: number): Promise<JobSummary | null
 
 export type SealCheck = { status: 'sealed'; sealedAt: number } | { status: 'pending' } | { status: 'mismatch'; reason: string };
 
-/** Reads the player's Seal account and compares it with the stored lock. */
-export async function checkSeal(env: Env, classId: number, wallet: string, lockHashHex: string): Promise<SealCheck> {
-  const data = await readLedgerAccount(rpcFor(env), await sealAddress(classId, wallet));
-  if (!data) return { status: 'pending' };
+/** Compares a Seal account's data (owned by the ledger program) with a stored lock. */
+export function matchSeal(data: Uint8Array, classId: number, wallet: string, lockHashHex: string): SealCheck {
   const seal = decodeSealAccount(data);
   if (!seal) return { status: 'mismatch', reason: 'not a seal account' };
   if (seal.classId !== classId) return { status: 'mismatch', reason: 'the seal is for another class' };
   if (base58Encode(seal.player) !== wallet) return { status: 'mismatch', reason: 'the seal belongs to another wallet' };
   if (toHex(seal.lockHash) !== lockHashHex) return { status: 'mismatch', reason: 'the sealed hash differs from your lock' };
   return { status: 'sealed', sealedAt: seal.sealedAt };
+}
+
+/** Reads the player's Seal account and compares it with the stored lock. */
+export async function checkSeal(env: Env, classId: number, wallet: string, lockHashHex: string): Promise<SealCheck> {
+  const data = await readLedgerAccount(rpcFor(env), await sealAddress(classId, wallet));
+  return data ? matchSeal(data, classId, wallet, lockHashHex) : { status: 'pending' };
+}
+
+/** No seal can land after the lock; this margin covers confirmation lag before the sweep reads. */
+const SEAL_SWEEP_AFTER_LOCK_SEC = 120;
+const SEAL_SWEEP_BATCH = 50;
+/** getSignaturesForAddress's maximum page. A seal account with more history than this is not trusted for a link. */
+const SIGNATURE_PAGE = 1000;
+
+/** The transaction that created a seal account: the oldest successful one in its history. */
+async function sealTransaction(
+  rpc: SolanaRpc,
+  at: Address,
+  commitment: 'confirmed' | 'finalized',
+): Promise<string | null> {
+  const sigs = await rpc.getSignaturesForAddress(at, { limit: SIGNATURE_PAGE, commitment }).send();
+  if (sigs.length >= SIGNATURE_PAGE) return null;
+  for (let i = sigs.length - 1; i >= 0; i -= 1) {
+    const s = sigs[i];
+    if (s && s.err === null) return s.signature;
+  }
+  return null;
+}
+
+/** The seal transaction for a player's lock, read from the chain rather than taken from the app. */
+export async function findSealTransaction(env: Env, classId: number, wallet: string): Promise<string | null> {
+  return sealTransaction(rpcFor(env), await sealAddress(classId, wallet), 'confirmed');
+}
+
+/**
+ * Seals the app never confirmed (it closed, or the RPC failed while it polled). After a class
+ * locks, each such lock's seal account is read once; a seal that matches the lock is recorded
+ * with the transaction that made it. Returns null when there is nothing to check.
+ */
+export async function sealSweep(env: Env, now: number): Promise<JobSummary | null> {
+  const DB = env.DB;
+  const { results: locks } = await DB.prepare(
+    `SELECT l.class_id, l.wallet, l.lock_hash FROM locks l JOIN classes c ON c.id = l.class_id
+     WHERE l.seal_checked = 0 AND l.sealed_at IS NULL AND c.locks_at + ?2 <= ?1
+     ORDER BY l.class_id, l.wallet LIMIT ?3`,
+  )
+    .bind(now, SEAL_SWEEP_AFTER_LOCK_SEC, SEAL_SWEEP_BATCH)
+    .all<{ class_id: number; wallet: string; lock_hash: string }>();
+  if (locks.length === 0) return null;
+  const rpc = rpcFor(env);
+  const addresses = await Promise.all(locks.map((l) => sealAddress(l.class_id, l.wallet)));
+  const { value: accounts } = await rpc
+    .getMultipleAccounts(addresses, { encoding: 'base64', commitment: 'finalized' })
+    .send();
+  const updates: D1PreparedStatement[] = [];
+  let sealed = 0;
+  let mismatched = 0;
+  for (const [i, l] of locks.entries()) {
+    const account = accounts[i];
+    const at = addresses[i] as Address;
+    const data = account && account.owner === PROGRAM ? fromBase64(account.data[0]) : null;
+    const check: SealCheck = data ? matchSeal(data, l.class_id, l.wallet, l.lock_hash) : { status: 'pending' };
+    if (check.status === 'sealed') {
+      sealed += 1;
+      updates.push(
+        DB.prepare(
+          `UPDATE locks SET sealed_at = ?3, seal_sig = COALESCE(seal_sig, ?4), seal_cluster = 'devnet', seal_checked = 1
+           WHERE class_id = ?1 AND wallet = ?2`,
+        ).bind(l.class_id, l.wallet, check.sealedAt, await sealTransaction(rpc, at, 'finalized')),
+      );
+    } else {
+      if (check.status === 'mismatch') mismatched += 1;
+      updates.push(DB.prepare(`UPDATE locks SET seal_checked = 1 WHERE class_id = ?1 AND wallet = ?2`).bind(l.class_id, l.wallet));
+    }
+  }
+  await DB.batch(updates);
+  return { job: 'seals', checked: locks.length, sealed, mismatched };
 }
 
 // Devnet SOL for testers' seals: 0.01 SOL, once per wallet per UTC day.

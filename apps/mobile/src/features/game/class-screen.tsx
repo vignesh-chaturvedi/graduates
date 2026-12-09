@@ -271,7 +271,8 @@ function LockSheet({
 
 function LockedPanel({ cls, lock }: { cls: ClassView; lock: MyLock }) {
   const seal = useSeal(cls)
-  const sealed = lock.sealSig
+  const sealed = lock.sealedAt !== null
+  const sealSig = lock.sealSig
   return (
     <>
       <Panel style={{ borderColor: colors.royal }}>
@@ -302,9 +303,11 @@ function LockedPanel({ cls, lock }: { cls: ClassView; lock: MyLock }) {
             <Body>
               {"Your lock's hash is on the Graduates program on devnet, timestamped before the class locked."}
             </Body>
-            <Pressable accessibilityRole="link" onPress={() => Linking.openURL(explorerTx(sealed))}>
-              <Strong color={colors.royalLight}>View the seal on Solana Explorer</Strong>
-            </Pressable>
+            {sealSig ? (
+              <Pressable accessibilityRole="link" onPress={() => Linking.openURL(explorerTx(sealSig))}>
+                <Strong color={colors.royalLight}>View the seal on Solana Explorer</Strong>
+              </Pressable>
+            ) : null}
           </>
         ) : (
           <>

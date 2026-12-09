@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest';
+import { matchSeal } from '../src/chain';
+import { SEAL_LAYOUT, base58Encode, toHex } from '../src/shared';
+
+const player = Uint8Array.from({ length: 32 }, (_, i) => i + 1);
+const wallet = base58Encode(player);
+const lockHash = Uint8Array.from({ length: 32 }, (_, i) => 255 - i);
+const CLASS_ID = 7;
+const SEALED_AT = 1_797_000_123;
+
+function sealBytes(over: { classId?: number; player?: Uint8Array; hash?: Uint8Array; len?: number } = {}): Uint8Array {
+  const d = new Uint8Array(over.len ?? SEAL_LAYOUT.len);
+  if (d.length < SEAL_LAYOUT.len) return d;
+  const v = new DataView(d.buffer);
+  d[0] = SEAL_LAYOUT.disc;
+  d.set(over.player ?? player, SEAL_LAYOUT.player);
+  v.setUint32(SEAL_LAYOUT.classId, over.classId ?? CLASS_ID, true);
+  d.set(over.hash ?? lockHash, SEAL_LAYOUT.lockHash);
+  v.setBigInt64(SEAL_LAYOUT.sealedAt, BigInt(SEALED_AT), true);
+  d[SEAL_LAYOUT.bump] = 254;
+  return d;
+}
+
+describe('matchSeal', () => {
+  it('accepts the seal of this lock and reports when it landed', () => {
+    expect(matchSeal(sealBytes(), CLASS_ID, wallet, toHex(lockHash))).toEqual({ status: 'sealed', sealedAt: SEALED_AT });
+  });
+
+  it('refuses a seal whose hash differs from the lock', () => {
+    const other = lockHash.slice();
+    other[0] = 0;
+    expect(matchSeal(sealBytes({ hash: other }), CLASS_ID, wallet, toHex(lockHash))).toEqual({
+      status: 'mismatch',
+      reason: 'the sealed hash differs from your lock',
+    });
+  });
+
+  it('refuses a seal for another wallet or class', () => {
+    const someoneElse = player.slice().reverse();
+    expect(matchSeal(sealBytes({ player: someoneElse }), CLASS_ID, wallet, toHex(lockHash)).status).toBe('mismatch');
+    expect(matchSeal(sealBytes({ classId: CLASS_ID + 1 }), CLASS_ID, wallet, toHex(lockHash)).status).toBe('mismatch');
+  });
+
+  it('refuses data that is not a seal account', () => {
+    expect(matchSeal(sealBytes({ len: 40 }), CLASS_ID, wallet, toHex(lockHash))).toEqual({
+      status: 'mismatch',
+      reason: 'not a seal account',
+    });
+  });
+});

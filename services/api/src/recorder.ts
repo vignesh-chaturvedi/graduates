@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CoinGecko, CgError } from './coingecko';
 import * as db from './db';
 import { nowSec, utcDay, type Env } from './env';
-import { chainJob } from './chain';
+import { chainJob, sealSweep } from './chain';
 import { majorClassJob, practiceJob } from './classes';
 import { reconcile, snapshotFirstHour } from './jobs';
 import { parseStreamMessage } from './parse';
@@ -37,6 +37,7 @@ export class Recorder extends DurableObject<Env> {
   private lastError: string | null = null;
   private classBackoffUntil = 0;
   private lastJobs: Record<string, unknown> = {};
+  private readonly startedAt = Date.now();
 
   async fetch(request: Request): Promise<Response> {
     await this.ensureAlarm();
@@ -46,6 +47,12 @@ export class Recorder extends DurableObject<Env> {
       return Response.json({ ok: true });
     }
     if (path === '/status') return Response.json(this.status());
+    if (path === '/restart') {
+      // A secret change does not restart a running object, so it would keep the old values.
+      // abort() drops this instance; the stored alarm or the next request starts a fresh one.
+      this.ctx.abort('restart requested by an operator');
+      return Response.json({ ok: true });
+    }
     return new Response('not found', { status: 404 });
   }
 
@@ -100,10 +107,11 @@ export class Recorder extends DurableObject<Env> {
           }
         }
         if (!major) {
-          // Devnet only, no CoinGecko credits: open_class and settle_class for the oracle.
+          // Devnet only, no CoinGecko credits: the oracle's open_class and settle_class, and when
+          // neither is due, seals the app never confirmed.
           try {
-            const chain = await chainJob(this.env, now);
-            if (chain) this.lastJobs.chain = { at: now, ...chain };
+            const chain = (await chainJob(this.env, now)) ?? (await sealSweep(this.env, now));
+            if (chain) this.lastJobs[chain.job] = { at: now, ...chain };
           } catch (e) {
             this.lastJobs.chain = { at: now, error: e instanceof Error ? e.message : String(e) };
           }
@@ -230,7 +238,12 @@ export class Recorder extends DurableObject<Env> {
   private status() {
     const ago = (ms: number) => (ms > 0 ? Math.round((Date.now() - ms) / 1000) : null);
     return {
+      version: this.env.CF_VERSION_METADATA?.id ?? null,
+      versionUploadedAt: this.env.CF_VERSION_METADATA?.timestamp ?? null,
+      upSec: Math.round((Date.now() - this.startedAt) / 1000),
       keySet: Boolean(this.env.COINGECKO_API_KEY),
+      oracleSet: Boolean(this.env.ORACLE_KEYPAIR),
+      rpcSet: Boolean(this.env.SOLANA_RPC_URL),
       connected: this.ws !== null,
       subscribed: this.subscribed,
       connectedForSec: this.ws ? ago(this.connectedAt) : null,

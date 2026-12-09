@@ -68,6 +68,12 @@ export type ClassRow = {
   note: string | null;
   open_sig: string | null;
   settle_sig: string | null;
+  /** 1 once open_class matches the slate, -1 on a mismatch. */
+  chain_opened: number;
+  /** 1 once settle_class matches the outcomes, -1 on a mismatch. */
+  chain_settled: number;
+  chain_error: string | null;
+  chain_attempt_at: number | null;
 };
 
 export type CardRow = {

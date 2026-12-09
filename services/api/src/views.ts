@@ -98,7 +98,14 @@ export function classStatus(cls: ClassRow, now: number): ClassStatus {
   return now < cls.locks_at ? 'open' : 'locked';
 }
 
-type LockRow = { calls: string; locked_at: number; multiplier: number; lock_hash: string; seal_sig: string | null };
+type LockRow = {
+  calls: string;
+  locked_at: number;
+  multiplier: number;
+  lock_hash: string;
+  seal_sig: string | null;
+  sealed_at: number | null;
+};
 type ScoreRow = {
   correct: number;
   house_correct: number;
@@ -115,6 +122,7 @@ export function myLock(l: LockRow): MyLock {
     multiplier: l.multiplier,
     lockHash: l.lock_hash,
     sealSig: l.seal_sig,
+    sealedAt: l.sealed_at,
   };
 }
 
@@ -137,7 +145,7 @@ export async function classView(DB: D1Database, cls: ClassRow, now: number, wall
   let me: ClassView['me'] = null;
   if (wallet) {
     const lock = await DB.prepare(
-      `SELECT calls, locked_at, multiplier, lock_hash, seal_sig FROM locks WHERE class_id = ?1 AND wallet = ?2`,
+      `SELECT calls, locked_at, multiplier, lock_hash, seal_sig, sealed_at FROM locks WHERE class_id = ?1 AND wallet = ?2`,
     )
       .bind(cls.id, wallet)
       .first<LockRow>();
@@ -171,6 +179,8 @@ export async function classView(DB: D1Database, cls: ClassRow, now: number, wall
       program: LEDGER_PROGRAM_ID,
       cluster: LEDGER_CLUSTER,
       classAccount: cls.slate_hash ? await classAddress(cls.id) : null,
+      opened: cls.chain_opened === 1,
+      settled: cls.chain_settled === 1,
       openSig: cls.open_sig,
       settleSig: cls.settle_sig,
     },

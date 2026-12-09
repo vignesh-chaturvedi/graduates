@@ -9,7 +9,7 @@ A Cloudflare Worker for Graduates. It records every token that graduates from a 
 | Recorder (Durable Object) | Holds CoinGecko's OnchainNewToken WebSocket, filtered to Solana `launchpad_graduated` events, and runs a 30-second alarm loop. It reconnects with backoff, and treats 90 seconds without a frame as a dead socket. |
 | First-hour snapshot | About every 3 minutes, for graduates between 1 and 3 hours old: the destination pool's price, liquidity and first-hour flow for all of them (one batched call), and Token Info (GT Score and sub-scores, holders, top-10 share, developer holding, mint and freeze authority) for those with at least $3,000 of liquidity and 10 unique traders in the hour. The rest are stored as `grad1h_thin`. These values change and cannot be fetched for the past. |
 | Safety net | Every 5 minutes, the pool megafilter lists the newest pools on PumpSwap, Meteora DAMM v2, Raydium and Meteora, and `tokens/multi` confirms graduation from `launchpad_details`. On a plan without the megafilter it falls back to `new_pools`. |
-| Cron | `*/5 * * * *` only wakes the Recorder if it was ever evicted. |
+| Cron | `*/5 * * * *` wakes the Recorder if it was ever evicted, and restarts it if it still runs a version uploaded before the Worker's (a deploy can bring it back on the previous one). `/v1/health` shows both versions. |
 
 ## How it runs classes
 
@@ -22,8 +22,9 @@ Each 30-second tick runs at most one class job, before the recorder's own jobs:
 | Settle | T0 + 24 h + 3 min | 5-minute candles from T0 to T0 + 24 h (`ohlcv/minute`, priced in the token) and liquidity removals (`liquidity_events`, PumpSwap and Meteora DAMM v2) decide each card with `decideOutcome`. Missing prices retry every 5 minutes for 2 hours, then the card is void. Every lock is scored. |
 | Practice | Ticks with nothing else to do | Each viable graduate settles 24 hours after its first-hour snapshot, with that snapshot as T0, in batches of six. |
 | Ledger | Every tick without a class job | With `ORACLE_KEYPAIR` set, reads each class account on devnet and sends what is missing: `open_class` once the class opens, `settle_class` once it settles. A dropped transaction is sent again; a mismatch is recorded in `chain_error`. |
+| Seal sweep | Ticks with no ledger work | Two minutes after a class locks, no more seals can land, so every lock the app never confirmed (it closed, or the RPC failed) has its Seal account read once, 50 at a time. A seal matching the lock is recorded with the transaction that created it. |
 
-Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`) and `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`) and `migrations/0003_chain.sql` (on-chain state of each class, `drips`).
+Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`), `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`), `migrations/0003_chain.sql` (on-chain state of each class, `drips`) and `migrations/0004_seal_sweep.sql` (`locks.seal_checked`).
 
 ## Credits
 
@@ -39,8 +40,11 @@ npm run db:migrate:remote
 npx wrangler secret put COINGECKO_API_KEY  # paste the key; it never goes in git
 npx wrangler secret put ADMIN_TOKEN        # 32 or more random characters, for /admin routes
 npx wrangler secret put ORACLE_KEYPAIR     # the oracle's keypair file (JSON array of 64 bytes)
+npx wrangler secret put SOLANA_RPC_URL     # a keyed devnet RPC URL; the public endpoint refuses Workers
 npm run deploy
 ```
+
+A secret change does not restart the running Recorder, which keeps the old values until it restarts. After changing one without a deploy, restart it with `POST /admin/recorder/restart`; `GET /admin/rpc` then shows which RPC host the Worker uses (never the key) and whether it answers as devnet. The Worker sends nothing through an RPC whose genesis hash is not devnet's.
 
 The program's admin tasks run from this folder with the admin keypair (`~/.secrets/graduates/ledger-admin.json` by default):
 
@@ -49,7 +53,7 @@ npm run ledger -- status
 npm run ledger -- init-config
 npm run ledger -- fund-oracle 1.5
 npm run ledger -- fund <address> 0.02        # devnet test SOL for a tester
-npm run ledger -- oracle-open <class>         # manual open_class when the Worker cannot reach devnet
+npm run ledger -- oracle-open <class>         # manual open_class if the Worker's RPC is down
 npm run ledger -- seal-status <class> <wallet>
 npm run ledger:smoke                          # opens, seals and settles throwaway classes on devnet
 ```
@@ -82,7 +86,7 @@ npm run db:migrate:local && npm run dev    # then open /v1/health
 
 Sessions travel as `Authorization: Bearer <token>`. Response types are in `packages/shared/src/api.ts`.
 
-Admin routes need `Authorization: Bearer <ADMIN_TOKEN>`: `GET /admin/probe?path=/onchain/...` (CoinGecko through the Worker's key), `GET /admin/slate/preview?class=N&at=T0` (dry run), `POST /admin/class/:id/rebuild`, `POST /admin/class/:id/resettle`, `POST /admin/token/:mint/hide`, `GET /admin/evaluate?mint=...` (one graduate's outcome so far) and `POST /admin/jobs/run?job=classes|practice`.
+Admin routes need `Authorization: Bearer <ADMIN_TOKEN>`: `GET /admin/probe?path=/onchain/...` (CoinGecko through the Worker's key), `GET /admin/slate/preview?class=N&at=T0` (dry run), `POST /admin/class/:id/rebuild`, `POST /admin/class/:id/resettle`, `POST /admin/token/:mint/hide`, `GET /admin/evaluate?mint=...` (one graduate's outcome so far), `POST /admin/jobs/run?job=classes|practice|chain|seals`, `GET /admin/rpc` (the Solana RPC's host and health) and `POST /admin/recorder/restart` (picks up changed secrets).
 
 ## Attribution
 

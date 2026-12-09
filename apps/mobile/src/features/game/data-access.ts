@@ -36,7 +36,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Linking from 'expo-linking'
 
-import { $session, api, setSession, useSession } from '@/features/api/api'
+import { $session, api, ApiError, setSession, useSession } from '@/features/api/api'
 import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
 
 // Queries
@@ -252,9 +252,13 @@ export function useSeal(cls: ClassView | null) {
       )
       assertIsTransactionMessageWithSingleSendingSigner(tx)
       const signature = getBase58Decoder().decode(await signAndSendTransactionMessageWithSigners(tx))
+      // The transaction is out; a brief RPC outage while it lands should not read as a failed seal.
       for (let i = 0; i < 20; i += 1) {
-        const res = await api.seal(cls.id, { signature })
-        if ('lock' in res) return res.lock
+        const res = await api.seal(cls.id, { signature }).catch((e: unknown) => {
+          if (e instanceof ApiError && e.status === 503) return null
+          throw e
+        })
+        if (res && 'lock' in res) return res.lock
         await sleep(2000)
       }
       throw new Error('The seal was sent but has not landed yet. Pull to refresh in a minute.')

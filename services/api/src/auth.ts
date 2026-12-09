@@ -219,5 +219,5 @@ export async function lockCalls(
     .bind(cls.id, wallet, calls, message, base58Encode(signature), lockHash, now, multiplier)
     .run();
   if (!inserted.meta.changes) return fail(409, 'already_locked', 'you already locked this class');
-  return { ok: true, lock: myLock({ calls, locked_at: now, multiplier, lock_hash: lockHash, seal_sig: null }) };
+  return { ok: true, lock: myLock({ calls, locked_at: now, multiplier, lock_hash: lockHash, seal_sig: null, sealed_at: null }) };
 }

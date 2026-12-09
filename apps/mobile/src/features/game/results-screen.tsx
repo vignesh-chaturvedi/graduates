@@ -1,7 +1,7 @@
 // Any class by number: the cards, your calls and, once settled, each outcome with its 24-hour path,
 // your score and the House's.
 
-import { explorerTx, type Call } from '@graduates/shared'
+import { explorerAccount, explorerTx, type Call, type ClassView, type MyLock } from '@graduates/shared'
 import { Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
@@ -124,30 +124,42 @@ export function ResultsScreen({ id }: { id: number }) {
           )
         })}
 
-        {cls.chain.openSig || cls.chain.settleSig ? (
-          <Panel>
-            <Label>On Solana (devnet)</Label>
-            {cls.chain.openSig ? (
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => Linking.openURL(explorerTx(cls.chain.openSig as string))}
-              >
-                <Strong color={colors.royalLight}>Slate committed when the class opened</Strong>
-              </Pressable>
-            ) : null}
-            {cls.chain.settleSig ? (
-              <Pressable
-                accessibilityRole="link"
-                onPress={() => Linking.openURL(explorerTx(cls.chain.settleSig as string))}
-              >
-                <Strong color={colors.royalLight}>Outcomes written at settlement</Strong>
-              </Pressable>
-            ) : null}
-          </Panel>
-        ) : null}
+        <OnChainPanel cls={cls} lock={lock} />
         <Attribution />
       </ScrollView>
     </SafeAreaView>
+  )
+}
+
+/** Links to what the class wrote on devnet, and to the player's own seal when there is one. */
+function OnChainPanel({ cls, lock }: { cls: ClassView; lock: MyLock | null }) {
+  const { classAccount, opened, settled, openSig, settleSig } = cls.chain
+  const accountUrl = classAccount ? explorerAccount(classAccount) : null
+  const slateUrl = openSig ? explorerTx(openSig) : opened ? accountUrl : null
+  const outcomesUrl = settleSig ? explorerTx(settleSig) : settled ? accountUrl : null
+  const sealedAt = lock?.sealedAt ?? null
+  if (!slateUrl && !outcomesUrl && sealedAt === null) return null
+  return (
+    <Panel>
+      <Label>On Solana (devnet)</Label>
+      {slateUrl ? <ChainLink url={slateUrl} label="Slate committed when the class opened" /> : null}
+      {outcomesUrl ? <ChainLink url={outcomesUrl} label="Outcomes written at settlement" /> : null}
+      {sealedAt !== null ? (
+        <ChainLink
+          url={lock?.sealSig ? explorerTx(lock.sealSig) : null}
+          label={`Your calls, sealed ${localTime(sealedAt)} your time`}
+        />
+      ) : null}
+    </Panel>
+  )
+}
+
+function ChainLink({ url, label }: { url: string | null; label: string }) {
+  if (!url) return <Body>{label}</Body>
+  return (
+    <Pressable accessibilityRole="link" onPress={() => Linking.openURL(url)}>
+      <Strong color={colors.royalLight}>{label}</Strong>
+    </Pressable>
   )
 }
 

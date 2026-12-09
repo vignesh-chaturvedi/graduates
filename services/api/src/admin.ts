@@ -1,5 +1,6 @@
 // Operator routes, behind the ADMIN_TOKEN secret: probe CoinGecko through the Worker's key,
-// preview or rebuild slates, resettle classes, hide tokens and run jobs on demand.
+// preview or rebuild slates, resettle classes, hide tokens, run jobs on demand, check the
+// Solana RPC and restart the Recorder so it picks up changed secrets.
 
 import {
   buildSlate,
@@ -9,9 +10,10 @@ import {
   settleWindowFor,
   type JobSummary,
 } from './classes';
+import { chainJob, rpcCheck, sealSweep } from './chain';
 import { CgError, CoinGecko } from './coingecko';
 import * as db from './db';
-import { nowSec, utcDay, type Env } from './env';
+import { nowSec, recorderStub, utcDay, type Env } from './env';
 import { classOpenAt } from './shared';
 
 const json = (data: unknown, status = 200): Response =>
@@ -46,6 +48,18 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
       const params: Record<string, string> = {};
       for (const [k, v] of url.searchParams) if (k !== 'path') params[k] = v;
       return json(await cg.get('admin_probe', target, params));
+    }
+
+    if (method === 'GET' && path === '/admin/rpc') return json(await rpcCheck(env));
+
+    if (method === 'POST' && path === '/admin/recorder/restart') {
+      try {
+        await recorderStub(env).fetch('https://recorder/restart');
+      } catch {
+        // abort() ends the object in the middle of this request, so the call is expected to fail.
+      }
+      const recorder = await (await recorderStub(env).fetch('https://recorder/status')).json();
+      return json({ ok: true, recorder });
     }
 
     if (method === 'GET' && path === '/admin/slate/preview') {
@@ -95,7 +109,9 @@ export async function handleAdmin(request: Request, env: Env, url: URL): Promise
       let out: JobSummary | null = null;
       if (which === 'classes') out = await majorClassJob(env, cg, now);
       else if (which === 'practice') out = await practiceJob(env, cg, now);
-      else return json({ error: 'job must be classes or practice' }, 400);
+      else if (which === 'chain') out = await chainJob(env, now);
+      else if (which === 'seals') out = await sealSweep(env, now);
+      else return json({ error: 'job must be classes, practice, chain or seals' }, 400);
       return json({ ran: out });
     }
 

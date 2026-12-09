@@ -82,6 +82,8 @@ export type MyLock = {
   multiplier: number;
   lockHash: string;
   sealSig: string | null;
+  /** When the seal landed (the program's clock), once the API has read it on chain. */
+  sealedAt: number | null;
 };
 
 export type MyScore = {
@@ -109,7 +111,17 @@ export type ClassView = {
   cards: CardView[];
   houseCorrect: number | null;
   lockers: number;
-  chain: { program: string; cluster: string; classAccount: string | null; openSig: string | null; settleSig: string | null };
+  chain: {
+    program: string;
+    cluster: string;
+    classAccount: string | null;
+    /** The class account matches the slate (open_class landed). */
+    opened: boolean;
+    /** The outcomes on chain match D1 (settle_class landed). */
+    settled: boolean;
+    openSig: string | null;
+    settleSig: string | null;
+  };
   me: { lock: MyLock | null; score: MyScore | null } | null;
 };
 
