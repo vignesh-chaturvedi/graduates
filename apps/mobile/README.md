@@ -52,9 +52,14 @@ npm install
 npx expo start --dev-client
 ```
 
-Builds run on EAS (`eas build -p android --profile development` or `--profile preview`). The Firebase config,
-`google-services.json`, is not in git: cloud builds read it from the `GOOGLE_SERVICES_JSON` file variable, and local
-builds need a copy in this folder.
+Builds run on EAS: `eas build -p android --profile development` for the development client, and `--profile preview`
+for a release-mode APK with the JavaScript bundled (what players get, minus store signing details). Each profile reads
+its own EAS environment. Android builds are arm64-v8a only (`expo-build-properties`): the dApp Store requires it and
+every target phone is arm64. The Firebase config, `google-services.json`, is not in git: cloud builds read it from the
+secret `GOOGLE_SERVICES_JSON` file variable, and local builds need a copy in this folder.
+
+Installing a preview build over the development build keeps the app's data (both are signed with the same EAS key),
+but Metro no longer applies until the development build is installed again.
 
 To test a push while the app is not running, background it and kill the process (`adb shell am kill
 app.graduates.mobile`). A force-stopped app receives no pushes at all on Android. A development build opens its
