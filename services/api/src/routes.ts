@@ -1,6 +1,7 @@
 // Public API for the app. Every response is JSON; user traffic never reaches CoinGecko.
 
-import { issueNonce, lockCalls, sessionWallet, signIn, type Purpose } from './auth';
+import { decodeSignature, issueNonce, lockCalls, sessionWallet, signIn, type Purpose } from './auth';
+import { checkSeal, drip } from './chain';
 import { PRACTICE_WINDOW_SEC, getClass } from './classes';
 import * as db from './db';
 import { nowSec, utcDay, type Env } from './env';
@@ -11,13 +12,14 @@ import {
   RULES_VERSION,
   classOpenAt,
   opensAt,
+  base58Encode,
   shuffleSeeded,
   streakEndingOn,
   type CurrentClassResponse,
   type PracticeCard,
   type PracticeResponse,
 } from './shared';
-import { classView, practiceCard, type PracticeRow } from './views';
+import { classView, myLock, practiceCard, type PracticeRow } from './views';
 
 const json = (data: unknown, status = 200): Response =>
   Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
@@ -141,7 +143,7 @@ export async function handleApi(
     return json({ class: await classView(DB, cls, now, wallet), next } satisfies CurrentClassResponse);
   }
 
-  const classMatch = /^\/v1\/class\/(\d{1,6})(\/lock)?$/.exec(path);
+  const classMatch = /^\/v1\/class\/(\d{1,6})(\/lock|\/seal)?$/.exec(path);
   if (classMatch) {
     const id = Number(classMatch[1]);
     const cls = await getClass(DB, id);
@@ -150,7 +152,7 @@ export async function handleApi(
       const wallet = await sessionWallet(DB, request, now);
       return json(await classView(DB, cls, now, wallet));
     }
-    if (method === 'POST' && classMatch[2]) {
+    if (method === 'POST' && classMatch[2] === '/lock') {
       const wallet = await sessionWallet(DB, request, now);
       if (!wallet) return error(401, 'no_session', 'sign in first');
       const body = await readBody(request);
@@ -158,6 +160,35 @@ export async function handleApi(
       const r = await lockCalls(DB, cls, wallet, body, now);
       return r.ok ? json({ lock: r.lock }) : error(r.status, r.code, r.error);
     }
+    if (method === 'POST' && classMatch[2] === '/seal') {
+      const wallet = await sessionWallet(DB, request, now);
+      if (!wallet) return error(401, 'no_session', 'sign in first');
+      const body = (await readBody(request)) ?? {};
+      const lock = await DB.prepare(
+        `SELECT calls, locked_at, multiplier, lock_hash, seal_sig FROM locks WHERE class_id = ?1 AND wallet = ?2`,
+      )
+        .bind(id, wallet)
+        .first<{ calls: string; locked_at: number; multiplier: number; lock_hash: string; seal_sig: string | null }>();
+      if (!lock) return error(409, 'not_locked', 'lock your calls before sealing them');
+      const check = await checkSeal(env, id, wallet, lock.lock_hash);
+      if (check.status === 'pending') return json({ pending: true }, 202);
+      if (check.status === 'mismatch') return error(409, 'seal_mismatch', check.reason);
+      const sigBytes = decodeSignature(body.signature);
+      const sealSig = sigBytes ? base58Encode(sigBytes) : lock.seal_sig;
+      await DB.prepare(
+        `UPDATE locks SET seal_sig = ?3, seal_cluster = 'devnet', sealed_at = ?4 WHERE class_id = ?1 AND wallet = ?2`,
+      )
+        .bind(id, wallet, sealSig, check.sealedAt)
+        .run();
+      return json({ lock: myLock({ ...lock, seal_sig: sealSig }) });
+    }
+  }
+
+  if (method === 'POST' && path === '/v1/drip') {
+    const wallet = await sessionWallet(DB, request, now);
+    if (!wallet) return error(401, 'no_session', 'sign in first');
+    const r = await drip(env, wallet, now, ip);
+    return r.ok ? json(r) : error(r.status, r.code, r.error);
   }
 
   if (method === 'GET' && path === '/v1/practice') return json(await practice(DB, now));

@@ -8,12 +8,16 @@
     "db:migrate:local": "wrangler d1 migrations apply graduates --local",
     "db:migrate:remote": "wrangler d1 migrations apply graduates --remote",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "ledger": "esbuild scripts/ledger-admin.ts --bundle --platform=node --format=esm --packages=external --outfile=.wrangler/ledger-admin.mjs --log-level=warning && node .wrangler/ledger-admin.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261207.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
     "wrangler": "^4.172.1"
+  },
+  "dependencies": {
+    "@solana/kit": "^8.6.0"
   }
 }

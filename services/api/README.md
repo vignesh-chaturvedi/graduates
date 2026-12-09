@@ -21,8 +21,9 @@ Each 30-second tick runs at most one class job, before the recorder's own jobs:
 | Open | T0 (01:00 and 13:00 UTC) | Reads the five pools, Token Info and top holders, freezes the evidence on each card, sets the House call from the GT Score at T0, and records the T0 price and liquidity. Retries every minute for 30 minutes if CoinGecko fails. |
 | Settle | T0 + 24 h + 3 min | 5-minute candles from T0 to T0 + 24 h (`ohlcv/minute`, priced in the token) and liquidity removals (`liquidity_events`, PumpSwap and Meteora DAMM v2) decide each card with `decideOutcome`. Missing prices retry every 5 minutes for 2 hours, then the card is void. Every lock is scored. |
 | Practice | Ticks with nothing else to do | Each viable graduate settles 24 hours after its first-hour snapshot, with that snapshot as T0, in batches of six. |
+| Ledger | Every tick without a class job | With `ORACLE_KEYPAIR` set, reads each class account on devnet and sends what is missing: `open_class` once the class opens, `settle_class` once it settles. A dropped transaction is sent again; a mismatch is recorded in `chain_error`. |
 
-Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`) and `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`).
+Data lives in D1: `migrations/0001_recorder.sql` (`graduates`, `snapshots`, `usage`, `recorder_log`) and `migrations/0002_rounds.sql` (`classes`, `class_cards`, `practice_cards`, `players`, `sessions`, `nonces`, `locks`, `scores`) and `migrations/0003_chain.sql` (on-chain state of each class, `drips`).
 
 ## Credits
 
@@ -37,7 +38,16 @@ npx wrangler d1 create graduates          # put the printed database_id in wrang
 npm run db:migrate:remote
 npx wrangler secret put COINGECKO_API_KEY  # paste the key; it never goes in git
 npx wrangler secret put ADMIN_TOKEN        # 32 or more random characters, for /admin routes
+npx wrangler secret put ORACLE_KEYPAIR     # the oracle's keypair file (JSON array of 64 bytes)
 npm run deploy
+```
+
+The program's admin tasks run from this folder with the admin keypair (`~/.secrets/graduates/ledger-admin.json` by default):
+
+```bash
+npm run ledger -- status
+npm run ledger -- init-config
+npm run ledger -- fund-oracle 1.5
 ```
 
 Local checks need no key:
@@ -60,6 +70,8 @@ npm run db:migrate:local && npm run dev    # then open /v1/health
 | `GET /v1/class/:id` | Optional | Any opened class; results, the House's score and my score once settled |
 | `POST /v1/class/:id/lock` | Session | `{ message, signature }`: the lock message signed with `signMessages`. One lock per wallet per class |
 | `GET /v1/practice` | None | Five settled practice cards from the last 72 hours, with outcomes |
+| `POST /v1/class/:id/seal` | Session | `{ signature? }` after the wallet sends `seal`: reads the Seal account on devnet and checks it holds this lock's hash. 202 while the transaction is still landing |
+| `POST /v1/drip` | Session | 0.01 devnet SOL for a seal, once per wallet per UTC day (skipped when the wallet already has enough) |
 | `GET /v1/me` | Session | Streak, totals, record against the House and history |
 
 Sessions travel as `Authorization: Bearer <token>`. Response types are in `packages/shared/src/api.ts`.

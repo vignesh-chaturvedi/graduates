@@ -1,5 +1,6 @@
 // Read models for the app: classes, cards and practice cards as the API returns them.
 
+import { classAddress } from './chain';
 import { getCards, type CardRow, type ClassRow } from './classes';
 import {
   LEDGER_CLUSTER,
@@ -169,7 +170,7 @@ export async function classView(DB: D1Database, cls: ClassRow, now: number, wall
     chain: {
       program: LEDGER_PROGRAM_ID,
       cluster: LEDGER_CLUSTER,
-      classAccount: null,
+      classAccount: cls.slate_hash ? await classAddress(cls.id) : null,
       openSig: cls.open_sig,
       settleSig: cls.settle_sig,
     },

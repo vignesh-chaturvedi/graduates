@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CoinGecko, CgError } from './coingecko';
 import * as db from './db';
 import { nowSec, utcDay, type Env } from './env';
+import { chainJob } from './chain';
 import { majorClassJob, practiceJob } from './classes';
 import { reconcile, snapshotFirstHour } from './jobs';
 import { parseStreamMessage } from './parse';
@@ -96,6 +97,15 @@ export class Recorder extends DurableObject<Env> {
           if (!ran) {
             const practice = await practiceJob(this.env, cg, now);
             if (practice) this.lastJobs.practice = { at: now, ...practice };
+          }
+        }
+        if (!major) {
+          // Devnet only, no CoinGecko credits: open_class and settle_class for the oracle.
+          try {
+            const chain = await chainJob(this.env, now);
+            if (chain) this.lastJobs.chain = { at: now, ...chain };
+          } catch (e) {
+            this.lastJobs.chain = { at: now, error: e instanceof Error ? e.message : String(e) };
           }
         }
       } catch (e) {
