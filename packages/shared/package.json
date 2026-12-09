@@ -1,0 +1,16 @@
+{
+  "name": "@graduates/shared",
+  "private": true,
+  "type": "module",
+  "description": "Game rules, message formats and ledger layouts shared by the API Worker and the app. No runtime dependencies.",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

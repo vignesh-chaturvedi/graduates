@@ -1,0 +1,137 @@
+// Response types of the Graduates API. The app reads only these; the Worker builds them.
+
+import type { Call, Outcome, OutcomeReason } from './rules';
+
+/** CoinGecko evidence frozen for everyone: at T0 for a class, at the first-hour snapshot for practice. */
+export type Evidence = {
+  v: 1;
+  takenAt: number;
+  gtScore: number | null;
+  gtDetails: Record<string, number | null> | null;
+  gtVerified: boolean | null;
+  holders: number | null;
+  top10Pct: number | null;
+  devPct: number | null;
+  /** CoinGecko reports "no" when the authority is renounced. */
+  mintAuthority: string | null;
+  freezeAuthority: string | null;
+  isHoneypot: string | null;
+  dex: string | null;
+  graduatedAt: number;
+  /** The pool one hour after graduation. */
+  firstHour: PoolFigures | null;
+  /** The pool when the evidence was frozen. */
+  atFreeze: PoolFigures | null;
+  /** Price change from the first-hour snapshot to the freeze, in percent. */
+  priceSinceFirstHourPct: number | null;
+  /** Top-10 holders other than the pool: their combined share and unrealized gains, when CoinGecko returns them. */
+  topHolders: { count: number; sharePct: number | null; inProfit: number | null; avgUnrealizedPnlPct: number | null } | null;
+};
+
+export type PoolFigures = {
+  at: number;
+  priceUsd: number | null;
+  liquidityUsd: number | null;
+  fdvUsd: number | null;
+  buysH1: number | null;
+  sellsH1: number | null;
+  buyersH1: number | null;
+  sellersH1: number | null;
+  uniqueTradersH1: number | null;
+  volumeH1Usd: number | null;
+};
+
+/** The 24-hour path for the reveal: prices as a ratio of the T0 price, every `stepSec`. */
+export type PricePath = {
+  stepSec: number;
+  ratios: number[];
+  /** Liquidity removals: seconds after T0 and USD value. */
+  removals: [number, number][];
+};
+
+export type CardResult = {
+  outcome: Outcome;
+  reason: OutcomeReason;
+  moon: boolean;
+  p0: number | null;
+  pEnd: number | null;
+  minRatio: number | null;
+  endRatio: number | null;
+  removedRatio: number | null;
+  path: PricePath | null;
+};
+
+export type CardView = {
+  position: number;
+  mint: string;
+  pool: string;
+  symbol: string | null;
+  name: string | null;
+  imageUrl: string | null;
+  house: Call;
+  evidence: Evidence;
+  /** Present once the card is settled. */
+  result: CardResult | null;
+};
+
+export type ClassStatus = 'open' | 'locked' | 'settled' | 'skipped';
+
+export type MyLock = {
+  calls: Call[];
+  lockedAt: number;
+  multiplier: number;
+  lockHash: string;
+  sealSig: string | null;
+};
+
+export type MyScore = {
+  correct: number;
+  houseCorrect: number;
+  vsHouse: 1 | 0 | -1;
+  perfect: boolean;
+  streakDays: number;
+  points: number;
+};
+
+export type ClassView = {
+  id: number;
+  status: ClassStatus;
+  preseason: boolean;
+  opensAt: number;
+  locksAt: number;
+  settlesAt: number;
+  now: number;
+  slateHash: string;
+  /** The 16-character slate tag that goes into lock messages. */
+  slate: string;
+  /** The multiplier a lock would earn right now (1 once calls are locked). */
+  multiplier: number;
+  cards: CardView[];
+  houseCorrect: number | null;
+  lockers: number;
+  chain: { program: string; cluster: string; classAccount: string | null; openSig: string | null; settleSig: string | null };
+  me: { lock: MyLock | null; score: MyScore | null } | null;
+};
+
+export type CurrentClassResponse = { class: ClassView | null; next: { id: number; opensAt: number } };
+
+export type PracticeCard = {
+  mint: string;
+  pool: string;
+  symbol: string | null;
+  name: string | null;
+  imageUrl: string | null;
+  house: Call;
+  evidence: Evidence;
+  result: CardResult;
+};
+
+export type PracticeResponse = { cards: PracticeCard[]; available: number };
+
+export type NonceResponse = { nonce: string; issuedAt: string; expiresAt: number };
+
+export type SessionResponse = { token: string; wallet: string; expiresAt: number };
+
+export type LockResponse = { lock: MyLock };
+
+export type ApiError = { error: string; code: string };

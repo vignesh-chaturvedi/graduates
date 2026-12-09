@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CoinGecko, CgError } from './coingecko';
 import * as db from './db';
 import { nowSec, utcDay, type Env } from './env';
+import { majorClassJob, practiceJob } from './classes';
 import { reconcile, snapshotFirstHour } from './jobs';
 import { parseStreamMessage } from './parse';
 
@@ -11,6 +12,8 @@ const RECONCILE_EVERY_MS = 295_000;
 /** No frame for this long means the socket is dead, even if it never closed. */
 const STALE_MS = 90_000;
 const CHANNEL = JSON.stringify({ channel: 'OnchainNewToken' });
+/** After a class job throws, other jobs get the next ticks before it is tried again. */
+const CLASS_BACKOFF_MS = 120_000;
 
 /**
  * One instance ("recorder") holds the CoinGecko WebSocket for Solana launchpad graduations
@@ -31,6 +34,7 @@ export class Recorder extends DurableObject<Env> {
   private lastSnapshotRun = 0;
   private lastReconcileRun = 0;
   private lastError: string | null = null;
+  private classBackoffUntil = 0;
   private lastJobs: Record<string, unknown> = {};
 
   async fetch(request: Request): Promise<Response> {
@@ -56,20 +60,43 @@ export class Recorder extends DurableObject<Env> {
       }
       const cap = Number(this.env.DAILY_CREDIT_CAP ?? '3000');
       const used = await db.creditsOn(this.env.DB, utcDay(now));
-      if (used >= cap) {
+      // Classes keep a 10% reserve above the cap, so a busy recorder never stops a class opening or settling.
+      if (used >= cap * 1.1) {
         this.lastError = `daily credit cap reached (${used} of ${cap})`;
         return;
       }
       const cg = new CoinGecko(key);
       try {
-        if (Date.now() - this.lastSnapshotRun >= SNAPSHOT_EVERY_MS) {
-          this.lastSnapshotRun = Date.now();
-          this.lastJobs.snapshot = { at: now, ...(await snapshotFirstHour(this.env.DB, cg, now)) };
+        // At most one class job per tick, so a tick stays well inside per-invocation subrequest limits.
+        let major = null;
+        if (Date.now() >= this.classBackoffUntil) {
+          try {
+            major = await majorClassJob(this.env, cg, now);
+            if (major) this.lastJobs.classes = { at: now, ...major };
+          } catch (e) {
+            this.classBackoffUntil = Date.now() + CLASS_BACKOFF_MS;
+            const message = `class job failed: ${e instanceof Error ? e.message : String(e)}`;
+            this.lastJobs.classes = { at: now, error: message };
+            notes.push(db.log(this.env.DB, now, 'error', message));
+          }
         }
-        if (Date.now() - this.lastReconcileRun >= RECONCILE_EVERY_MS) {
-          this.lastReconcileRun = Date.now();
-          this.lastJobs.reconcile = { at: now, ...(await reconcile(this.env.DB, cg, now)) };
-          notes.push(db.pruneLog(this.env.DB, now - 3 * 86400));
+        if (!major && used < cap) {
+          let ran = false;
+          if (Date.now() - this.lastSnapshotRun >= SNAPSHOT_EVERY_MS) {
+            this.lastSnapshotRun = Date.now();
+            this.lastJobs.snapshot = { at: now, ...(await snapshotFirstHour(this.env.DB, cg, now)) };
+            ran = true;
+          }
+          if (Date.now() - this.lastReconcileRun >= RECONCILE_EVERY_MS) {
+            this.lastReconcileRun = Date.now();
+            this.lastJobs.reconcile = { at: now, ...(await reconcile(this.env.DB, cg, now)) };
+            notes.push(db.pruneLog(this.env.DB, now - 3 * 86400));
+            ran = true;
+          }
+          if (!ran) {
+            const practice = await practiceJob(this.env, cg, now);
+            if (practice) this.lastJobs.practice = { at: now, ...practice };
+          }
         }
       } catch (e) {
         this.lastError = e instanceof CgError ? e.message : String(e);
