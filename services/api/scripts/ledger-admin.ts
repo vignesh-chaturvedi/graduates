@@ -4,6 +4,12 @@
 //   npm run ledger -- init-config            # writes the oracle into the Config account (once)
 //   npm run ledger -- fund-oracle 1.5        # moves SOL from the admin to the oracle
 //   npm run ledger -- set-oracle <address>   # rotates the oracle
+//   npm run ledger -- fund <address> 0.02    # sends devnet SOL from the admin (devnet only)
+//   npm run ledger -- oracle-open <class>    # writes open_class from the API's class data, signed by the oracle
+//   npm run ledger -- seal-status <class> <wallet>   # reads a player's Seal account
+//
+// oracle-open is the manual fallback when the Worker cannot reach devnet. ORACLE_KEYPAIR_PATH defaults
+// to ~/.secrets/graduates/ledger-oracle.json.
 //
 // LEDGER_ADMIN_KEYPAIR (default ~/.secrets/graduates/ledger-admin.json) is a Solana CLI keypair file.
 // ORACLE_ADDRESS defaults to the oracle below. SOLANA_RPC_URL defaults to public devnet.
@@ -44,7 +50,12 @@ import {
   initConfigData,
   setOracleData,
   u32le,
+  explorerTx,
+  decodeSealAccount,
+  toHex,
 } from '../../../packages/shared/src/index';
+import { openClassInstruction, readLedgerAccount, sealAddress } from '../src/chain';
+import type { ClassRow } from '../src/classes';
 
 const DEFAULT_ORACLE = '687S1WrRfohrHzFeum3W8WXXiqiWShzQBqWZY7bnd9We';
 const rpc = createSolanaRpc(process.env.SOLANA_RPC_URL || 'https://api.devnet.solana.com');
@@ -123,9 +134,35 @@ async function status() {
   }
 }
 
+async function oracle(): Promise<KeyPairSigner> {
+  const path = process.env.ORACLE_KEYPAIR_PATH || join(homedir(), '.secrets/graduates/ledger-oracle.json');
+  return createKeyPairSignerFromBytes(Uint8Array.from(JSON.parse(readFileSync(path, 'utf8')) as number[]));
+}
+
 async function main() {
-  const [cmd, arg] = process.argv.slice(2);
+  const [cmd, arg, arg2] = process.argv.slice(2);
+  if (/mainnet/i.test(process.env.SOLANA_RPC_URL ?? '')) throw new Error('this tool is for devnet only');
   if (!cmd || cmd === 'status') return status();
+  if (cmd === 'seal-status') {
+    const id = Number(arg);
+    const at = await sealAddress(id, arg2 ?? '');
+    const data = await readLedgerAccount(rpc, at);
+    const seal = data ? decodeSealAccount(data) : null;
+    if (!seal) return console.log(`seal ${at}: none`);
+    console.log(`seal ${at}: class ${seal.classId}, player ${base58Encode(seal.player)}`);
+    console.log(`  lock hash ${toHex(seal.lockHash)}, sealed at ${new Date(seal.sealedAt * 1000).toISOString()}`);
+    return;
+  }
+  if (cmd === 'oracle-open') {
+    const id = Number(arg);
+    const api = process.env.API_URL || 'https://graduates-api.vigneshchaturvedi.workers.dev';
+    const cls = (await (await fetch(`${api}/v1/class/${id}`)).json()) as { id?: number; slateHash?: string; opensAt?: number; locksAt?: number };
+    if (cls.id !== id || !cls.slateHash || !cls.opensAt || !cls.locksAt) throw new Error(`class ${id} is not open on the API`);
+    const signer = await oracle();
+    const ix = await openClassInstruction(signer.address, { id, slate_hash: cls.slateHash, opens_at: cls.opensAt, locks_at: cls.locksAt } as ClassRow);
+    console.log(`open_class ${id}: ${explorerTx(await send(signer, ix))}`);
+    return;
+  }
   const signer = await admin();
   if (cmd === 'init-config' || cmd === 'set-oracle') {
     const oracle = address(cmd === 'set-oracle' ? (arg ?? '') : process.env.ORACLE_ADDRESS || DEFAULT_ORACLE);
@@ -153,19 +190,21 @@ async function main() {
     console.log(`${cmd}: ${await send(signer, ix)}`);
     return status();
   }
-  if (cmd === 'fund-oracle') {
-    const amount = BigInt(Math.round(Number(arg ?? '1') * 1e9));
+  if (cmd === 'fund-oracle' || cmd === 'fund') {
+    const to = cmd === 'fund' ? (arg ?? '') : process.env.ORACLE_ADDRESS || DEFAULT_ORACLE;
+    const amount = BigInt(Math.round(Number((cmd === 'fund' ? arg2 : arg) ?? '1') * 1e9));
+    if (amount <= 0n || amount > 2_000_000_000n) throw new Error('send between 0 and 2 SOL');
     const lamports = new Uint8Array(8);
     new DataView(lamports.buffer).setBigUint64(0, amount, true);
     const ix: Instruction = {
       programAddress: SYSTEM,
       accounts: [
         { address: signer.address, role: AccountRole.WRITABLE_SIGNER },
-        { address: address(process.env.ORACLE_ADDRESS || DEFAULT_ORACLE), role: AccountRole.WRITABLE },
+        { address: address(to), role: AccountRole.WRITABLE },
       ],
       data: concat(u32le(2), lamports),
     };
-    console.log(`fund-oracle ${sol(amount)}: ${await send(signer, ix)}`);
+    console.log(`${cmd} ${to} ${sol(amount)}: ${await send(signer, ix)}`);
     return status();
   }
   throw new Error(`unknown command ${cmd}`);

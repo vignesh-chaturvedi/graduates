@@ -48,7 +48,13 @@ The program's admin tasks run from this folder with the admin keypair (`~/.secre
 npm run ledger -- status
 npm run ledger -- init-config
 npm run ledger -- fund-oracle 1.5
+npm run ledger -- fund <address> 0.02        # devnet test SOL for a tester
+npm run ledger -- oracle-open <class>         # manual open_class when the Worker cannot reach devnet
+npm run ledger -- seal-status <class> <wallet>
+npm run ledger:smoke                          # opens, seals and settles throwaway classes on devnet
 ```
+
+The Worker needs an RPC endpoint that accepts server traffic: the public devnet endpoint answers 403 to Cloudflare Workers. Set a keyed devnet URL with `npx wrangler secret put SOLANA_RPC_URL`.
 
 Local checks need no key:
 

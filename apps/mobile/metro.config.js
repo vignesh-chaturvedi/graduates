@@ -5,6 +5,12 @@ const path = require('path')
 /** @type {import('expo/metro-config').MetroConfig} */
 const config = getDefaultConfig(__dirname)
 
+// Game rules, message formats and API types live in packages/shared, shared with the API Worker.
+// That package has no dependencies, so Metro only needs to watch it.
+const sharedRoot = path.resolve(__dirname, '../../packages/shared')
+config.watchFolders = [...(config.watchFolders ?? []), sharedRoot]
+config.resolver.extraNodeModules = { ...(config.resolver.extraNodeModules ?? {}), '@graduates/shared': sharedRoot }
+
 // Apply uniwind modifications before exporting
 const uniwindConfig = withUniwindConfig(config, {
   // relative path to your global.css file

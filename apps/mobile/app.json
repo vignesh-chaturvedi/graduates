@@ -88,7 +88,8 @@
       },
       "eas": {
         "projectId": "5b5378be-7807-45b0-afc8-346caf34fcd9"
-      }
+      },
+      "apiUrl": "https://graduates-api.vigneshchaturvedi.workers.dev"
     },
     "owner": "lazyvims-team"
   }

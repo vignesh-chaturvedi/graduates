@@ -170,7 +170,12 @@ export async function handleApi(
         .bind(id, wallet)
         .first<{ calls: string; locked_at: number; multiplier: number; lock_hash: string; seal_sig: string | null }>();
       if (!lock) return error(409, 'not_locked', 'lock your calls before sealing them');
-      const check = await checkSeal(env, id, wallet, lock.lock_hash);
+      let check: Awaited<ReturnType<typeof checkSeal>>;
+      try {
+        check = await checkSeal(env, id, wallet, lock.lock_hash);
+      } catch {
+        return error(503, 'rpc_unavailable', 'Solana devnet could not be reached to check the seal. Try again in a minute.');
+      }
       if (check.status === 'pending') return json({ pending: true }, 202);
       if (check.status === 'mismatch') return error(409, 'seal_mismatch', check.reason);
       const sigBytes = decodeSignature(body.signature);
@@ -187,7 +192,12 @@ export async function handleApi(
   if (method === 'POST' && path === '/v1/drip') {
     const wallet = await sessionWallet(DB, request, now);
     if (!wallet) return error(401, 'no_session', 'sign in first');
-    const r = await drip(env, wallet, now, ip);
+    let r: Awaited<ReturnType<typeof drip>>;
+    try {
+      r = await drip(env, wallet, now, ip);
+    } catch {
+      return error(503, 'rpc_unavailable', 'Solana devnet could not be reached for the drip. Try again in a minute.');
+    }
     return r.ok ? json(r) : error(r.status, r.code, r.error);
   }
 
