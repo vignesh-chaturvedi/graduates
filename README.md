@@ -1,3 +1,5 @@
+![Graduates](brand/wordmark-dark.png)
+
 # Graduates
 
 A game for Solana phones. Every 12 hours, Graduates serves a class of five tokens that just graduated from a Solana launchpad. You call each one Survive or Rug, lock your calls with a wallet signature, and get the result 24 hours later, settled by CoinGecko data. A Seeker league, verified with the Seeker Genesis Token, plays for weekly SKR prizes.
