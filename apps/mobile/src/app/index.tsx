@@ -1,8 +1,10 @@
 import * as Notifications from 'expo-notifications'
-import { Redirect } from 'expo-router'
-import { useEffect } from 'react'
+import { Redirect, type Href } from 'expo-router'
+import { useEffect, useState } from 'react'
 
 import { claimResponse, pushTarget } from '@/features/push/use-push-observer'
+
+type Launch = { target: Href; response: Notifications.NotificationResponse | null }
 
 /**
  * The start route. When a tapped push launched the app, open the screen it points at; otherwise the
@@ -12,11 +14,17 @@ import { claimResponse, pushTarget } from '@/features/push/use-push-observer'
  */
 export default function Index() {
   const response = Notifications.useLastNotificationResponse()
-  const target = pushTarget(response)
+  const [launch, setLaunch] = useState<Launch | null>(null)
+  // Decide once, from the first known value. Acting on the response clears it, which flips the hook
+  // to null; following that flip sent a push launch to the Class tab instead of its screen.
+  if (launch === null && response !== undefined) {
+    setLaunch({ target: pushTarget(response) ?? '/class', response })
+  }
   useEffect(() => {
-    if (response) claimResponse(response, 'start route')
-    else if (response === null) console.log('[graduates-push] start route: no launch response')
-  }, [response])
-  if (response === undefined) return null
-  return target ? <Redirect href={target} withAnchor /> : <Redirect href="/class" />
+    if (!launch) return
+    if (launch.response) claimResponse(launch.response, 'start route')
+    else console.log('[graduates-push] start route: no launch response')
+  }, [launch])
+  if (!launch) return null
+  return <Redirect href={launch.target} withAnchor={launch.target !== '/class'} />
 }
