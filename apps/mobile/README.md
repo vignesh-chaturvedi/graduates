@@ -39,9 +39,12 @@ A settled class you locked has "Share your result": a square image of your call 
 
 Android channels (`classes`, `reminders`, `prizes`, `general`) are created at start, before any push can arrive. The
 app asks for notifications after the first lock, or from Notifications in Me. A push carries an app path in
-`data.url`; tapping it opens that screen when the app is open or in the background, and on a cold start the app
-reads the push that launched it. Only the game's own screens can be opened this way. The device re-registers on start when its token, time zone or UTC offset changed,
-and signing out turns pushes off for that wallet on this phone.
+`data.url`; only the game's own screens can be opened this way. While the app runs, the response listener opens
+it. When the tap launches a closed app (Firebase shows the notification itself, and the tap arrives as a normal
+launch), the start route (`src/app/index.tsx`) redirects to the push's screen instead of the Class tab. It decides
+once, because acting on a push clears it and the hook then reads null; following that flip used to land on the
+Class tab. Every path logs a `[graduates-push]` line, which release builds write to logcat. The device re-registers
+on start when its token, time zone or UTC offset changed, and signing out turns pushes off for that wallet on this phone.
 
 ## Run it
 
