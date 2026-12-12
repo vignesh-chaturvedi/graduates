@@ -3,7 +3,7 @@ import { CoinGecko, CgError } from './coingecko';
 import * as db from './db';
 import { nowSec, utcDay, type Env } from './env';
 import { chainJob, sealSweep } from './chain';
-import { majorClassJob, practiceJob } from './classes';
+import { majorClassJob, practiceJob, practiceScanDue, type PracticeSchedule } from './classes';
 import { reconcile, snapshotFirstHour } from './jobs';
 import { parseStreamMessage } from './parse';
 
@@ -34,6 +34,8 @@ export class Recorder extends DurableObject<Env> {
   private streamMessagesUnbilled = 0;
   private lastSnapshotRun = 0;
   private lastReconcileRun = 0;
+  /** Starts with a full scan, so cards an outage left behind are found as soon as the object starts. */
+  private readonly practice: PracticeSchedule = { lastRunMs: 0, lastFullMs: 0, more: null };
   private lastError: string | null = null;
   private classBackoffUntil = 0;
   private lastJobs: Record<string, unknown> = {};
@@ -101,9 +103,17 @@ export class Recorder extends DurableObject<Env> {
             notes.push(db.pruneLog(this.env.DB, now - 3 * 86400));
             ran = true;
           }
-          if (!ran) {
-            const practice = await practiceJob(this.env, cg, now);
-            if (practice) this.lastJobs.practice = { at: now, ...practice };
+          const scope = ran ? null : practiceScanDue(this.practice, Date.now());
+          if (scope) {
+            this.practice.lastRunMs = Date.now();
+            if (scope === 'full') this.practice.lastFullMs = this.practice.lastRunMs;
+            // Cleared first, so a scan that throws waits for the next interval instead of every tick.
+            this.practice.more = null;
+            const practice = await practiceJob(this.env, cg, now, scope);
+            if (practice) {
+              this.practice.more = practice.more ? scope : null;
+              this.lastJobs.practice = { at: now, ...practice };
+            }
           }
         }
         if (!major) {
@@ -252,6 +262,8 @@ export class Recorder extends DurableObject<Env> {
       graduationsSeenSinceWake: this.graduationsSeen,
       failures: this.failures,
       lastError: this.lastError,
+      practiceScanSecAgo: ago(this.practice.lastRunMs),
+      practiceFullScanSecAgo: ago(this.practice.lastFullMs),
       lastJobs: this.lastJobs,
     };
   }

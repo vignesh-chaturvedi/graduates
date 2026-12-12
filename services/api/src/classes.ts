@@ -44,11 +44,50 @@ const LATE_SLATE_SEC = 3600;
 const SLATE_INFO_PER_TIER = 12;
 const SLATE_INFO_MAX = 16;
 /** Practice: cards settle in small batches, and only the last 72 hours are kept in play. */
-const PRACTICE_BATCH = 6;
+export const PRACTICE_BATCH = 6;
 export const PRACTICE_WINDOW_SEC = 72 * 3600;
 const PRACTICE_RETRY_SEC = 600;
+/**
+ * A card is due once its snapshot is 24 hours old and is settled, or void, within SETTLE_GIVE_UP_SEC of that,
+ * so while the Recorder runs every unsettled card sits in the newest few hours of the window. A recent scan
+ * reads only those hours (an hour of slack included); a full scan reads the whole window and catches cards an
+ * outage or the credit cap left behind.
+ */
+const PRACTICE_RECENT_SEC = SETTLE_GIVE_UP_SEC + 3600;
+/** The Recorder looks for due practice cards this often, and reads the whole window this often. */
+export const PRACTICE_EVERY_MS = 5 * 60_000;
+export const PRACTICE_FULL_EVERY_MS = 60 * 60_000;
 
 export type JobSummary = { job: string } & Record<string, unknown>;
+
+export type PracticeScope = 'recent' | 'full';
+
+export type PracticeSchedule = {
+  /** When the last scan of either kind started, in ms. */
+  lastRunMs: number;
+  /** When the last full scan started, in ms. */
+  lastFullMs: number;
+  /** The kind of the last scan, when it came back with a full batch and may have left more. */
+  more: PracticeScope | null;
+};
+
+/**
+ * Which practice scan a Recorder tick runs, if any. A scan reads thousands of rows when the whole window
+ * holds nothing due, so it runs every few minutes rather than on every tick; one that filled its batch
+ * runs again on the next tick, so a backlog still drains quickly.
+ */
+export function practiceScanDue(s: PracticeSchedule, nowMs: number): PracticeScope | null {
+  if (s.more === 'full' || nowMs - s.lastFullMs >= PRACTICE_FULL_EVERY_MS) return 'full';
+  if (s.more === 'recent' || nowMs - s.lastRunMs >= PRACTICE_EVERY_MS) return 'recent';
+  return null;
+}
+
+/** The first-hour snapshot times, inclusive, that a practice scan reads. */
+export function practiceWindow(now: number, scope: PracticeScope): { from: number; to: number } {
+  const to = now - 86400 - SETTLE_DELAY_SEC;
+  const oldest = now - PRACTICE_WINDOW_SEC;
+  return { from: scope === 'full' ? oldest : Math.max(oldest, to - PRACTICE_RECENT_SEC), to };
+}
 
 export type ClassRow = {
   id: number;
@@ -752,9 +791,18 @@ type PracticeDueRow = SnapshotRow & {
   attempts: number | null;
 };
 
-/** Settles practice cards whose first-hour snapshot is 24 hours old. Returns null when none are due. */
-export async function practiceJob(env: Env, cg: CoinGecko, now: number): Promise<JobSummary | null> {
+/**
+ * Settles practice cards whose first-hour snapshot is 24 hours old, reading the snapshots `practiceWindow`
+ * gives for the scope. Returns null when none are due; `more` says the batch was full.
+ */
+export async function practiceJob(
+  env: Env,
+  cg: CoinGecko,
+  now: number,
+  scope: PracticeScope = 'full',
+): Promise<(JobSummary & { more: boolean }) | null> {
   const DB = env.DB;
+  const range = practiceWindow(now, scope);
   const { results: due } = await DB.prepare(
     `SELECT ${SNAPSHOT_COLUMNS}, g.pool AS g_pool, g.dex, g.symbol, g.name, g.image_url, g.graduated_at, g.gt_verified, p.attempts
      FROM snapshots s
@@ -765,7 +813,7 @@ export async function practiceJob(env: Env, cg: CoinGecko, now: number): Promise
        AND (p.mint IS NULL OR (p.settled_at IS NULL AND (p.next_attempt_at IS NULL OR p.next_attempt_at <= ?3)))
      ORDER BY s.taken_at ASC LIMIT ?4`,
   )
-    .bind(now - 86400 - SETTLE_DELAY_SEC, now - PRACTICE_WINDOW_SEC, now, PRACTICE_BATCH)
+    .bind(range.to, range.from, now, PRACTICE_BATCH)
     .all<PracticeDueRow>();
   if (due.length === 0) return null;
 
@@ -843,5 +891,5 @@ export async function practiceJob(env: Env, cg: CoinGecko, now: number): Promise
     else retrying += 1;
   }
   if (stmts.length > 0) await DB.batch(stmts);
-  return { job: 'practice', due: due.length, settled, retrying };
+  return { job: 'practice', scope, due: due.length, settled, retrying, more: due.length >= PRACTICE_BATCH };
 }
