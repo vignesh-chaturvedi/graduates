@@ -29,5 +29,12 @@
   // The Recorder and the Pusher each run their own 30-second alarm loop. This cron wakes them if
   // they were evicted, and restarts either one still running an older version of the Worker.
   "triggers": { "crons": ["*/5 * * * *"] },
+  // Per-IP budgets for /v1 requests, counted per Cloudflare location (src/limits.ts holds the same
+  // numbers). Each namespace_id is this account's own counter; keep them unique.
+  "ratelimits": [
+    { "name": "RATE_READ", "namespace_id": "7101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RATE_HEAVY", "namespace_id": "7102", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RATE_WRITE", "namespace_id": "7103", "simple": { "limit": 30, "period": 60 } }
+  ],
   "vars": { "DAILY_CREDIT_CAP": "3000" }
 }

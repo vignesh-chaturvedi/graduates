@@ -1,6 +1,7 @@
 import { handleAdmin } from './admin';
 import { pusherStub, recorderStub, type Env } from './env';
 import { legalResponse } from './legal-pages';
+import { overLimit, tooMany } from './limits';
 import { handleApi } from './routes';
 
 export { Pusher } from './pusher';
@@ -33,6 +34,10 @@ export default {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/admin/')) return handleAdmin(request, env, url);
     if (url.pathname.startsWith('/v1/')) {
+      if (await overLimit(env, request, url.pathname)) {
+        const limited = tooMany();
+        return request.method === 'GET' && PUBLIC_READS.has(url.pathname) ? withCors(limited) : limited;
+      }
       const res = await handleApi(request, env, url, async () => ({
         recorder: await statusOf(recorderStub(env)),
         pusher: await statusOf(pusherStub(env)),

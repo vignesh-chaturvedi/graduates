@@ -25,6 +25,10 @@ export interface Env {
   EXPO_ACCESS_TOKEN?: string;
   /** This Worker version's id and upload time. */
   CF_VERSION_METADATA?: WorkerVersionMetadata;
+  /** Per-IP request budgets (src/limits.ts): ordinary reads, heavy reads and writes. */
+  RATE_READ?: RateLimit;
+  RATE_HEAVY?: RateLimit;
+  RATE_WRITE?: RateLimit;
 }
 
 /** The single Recorder Durable Object. */
