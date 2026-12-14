@@ -2,11 +2,41 @@
 
 # Graduates
 
-A game for Solana phones. Every 12 hours, Graduates serves a class of five tokens that just graduated from a Solana launchpad. You call each one Survive or Rug, lock your calls with a wallet signature, and get the result 24 hours later, settled by CoinGecko data. A Seeker league, verified with the Seeker Genesis Token, plays for weekly SKR prizes.
+A game for Solana phones. Every 12 hours, Graduates serves a class of five tokens that just graduated from a Solana launchpad. You call each one Survive or Rug, lock your calls with a wallet signature, and get the result 24 hours later, settled by CoinGecko data. Seeker owners, verified by their Seeker Genesis Token, also rank in a league of their own.
 
 Built for the Long Tail hackathon (CoinGecko API x Superteam), Seeker Mobile Apps track. The app starts from the official solana-mobile `expo-kit-wallet` template; everything else in this repository was written from 9 Dec 2026.
 
-Status: in development. The graduation recorder, the class engine, boards, push notifications, the Seeker league check and the ledger program on devnet are live, and the app's class deck, lock, seal, practice, results, boards, Seeker league, notification settings, home-screen widget and share card run on a development build. Class 1 opens Thu 10 Dec 2026 at 13:00 UTC.
+Status: live since Thu 10 Dec 2026. As of Mon 14 Dec 13:30 UTC the recorder has caught 12,219 graduations from CoinGecko's stream, eight classes have opened on schedule (class 5 was skipped during a database outage on 12 Dec), six have settled with their outcomes written to devnet, and 627 practice cards have settled.
+
+## Try it
+
+1. Install the APK from [Releases](https://github.com/vignesh-chaturvedi/graduates/releases) on an Android phone with a Solana wallet app, such as Phantom, Solflare, or Seed Vault on a Seeker.
+2. Class shows the open class: five tokens, each with the CoinGecko evidence taken when the class opened. Swipe right for Survive and left for Rug, or use the buttons.
+3. Sign in and lock: one Sign In With Solana prompt, then one message signature. Neither is a transaction, and neither costs anything.
+4. Optional: Seal on Solana writes the lock's hash to the ledger program on devnet. The app tops the wallet up with devnet SOL first.
+5. The class settles 24 hours after it opens. A push brings the results, and the reveal shows each token's 24-hour price path, its outcome and your score against the House.
+6. While you wait: practice rounds on tokens that have already settled, the boards, the home-screen widget and the share card.
+
+## How it uses CoinGecko
+
+Every card, House call and outcome comes from CoinGecko onchain data, read by the Worker on a schedule. The app only talks to the Graduates API and the wallet, and ships no key. The app's Data sources screen shows the same map.
+
+| CoinGecko data | Used for | Shown in |
+|---|---|---|
+| OnchainNewToken stream, `launchpad_graduated` events | Catching each graduation about 2 seconds after it happens | Launchpad and graduation time on every card |
+| `/onchain/pools/megafilter` and `/onchain/networks/solana/new_pools` | A safety net for graduations the stream missed | Not shown directly |
+| `/onchain/networks/solana/tokens/multi/{tokens}` | Launchpad completion and the pool the token moved into | Graduation time |
+| `/onchain/networks/solana/pools/multi/{pools}` | Price, liquidity, buys, sells, buyers, sellers and unique traders | Card evidence, slate filters and settlement |
+| `/onchain/networks/solana/tokens/{token}/info` | GT Score and its parts, holders, top-10 share, developer holding, mint and freeze authority | Card evidence and the House call |
+| `/onchain/networks/solana/tokens/{token}/top_holders` | Top-10 holders' unrealized gains | Card evidence |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/minute` | 5-minute prices from the class opening to 24 hours later | The outcome and the reveal chart |
+| `/onchain/networks/solana/pools/{pool}/liquidity_events` | Liquidity removals on PumpSwap and Meteora DAMM v2 pools | The outcome and the reveal markers |
+
+A token rugs when its price falls to 20% of its opening price or less, or when liquidity removals reach half of its opening liquidity; otherwise it survives. On a full day the recorder spends about 1,750 of the 3,000 daily credits.
+
+## The House
+
+The House calls Survive when a token's GT Score is 75 or more as the class opens, and Rug otherwise. It has been easy to beat so far: over classes 1 to 7 it called Rug on 29 of 30 cards and was right on 12. On 627 settled practice cards the GT Score barely separated survivors from rugs; the House was right 55% of the time, about what calling Rug on every card gets. Reading the rest of the evidence (liquidity, traders, holder concentration, the price since the first hour) is how players beat it.
 
 ## Repository
 
@@ -36,6 +66,12 @@ When a class opens, the oracle writes its slate hash; 24 hours later it writes t
 ## Data
 
 Powered by [Coingecko API](https://www.coingecko.com/en/api/). Onchain data from [GeckoTerminal](https://www.geckoterminal.com). The CoinGecko key lives only in the Worker's secrets; the app never calls CoinGecko directly and ships no key.
+
+## What's next
+
+- Weekly SKR prizes for the Seeker league, paid from a treasury on mainnet. Not built yet.
+- The ledger program on mainnet, once devnet has run cleanly through judging.
+- A listing on the Solana dApp Store.
 
 ## Running it
 
