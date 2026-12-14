@@ -13,6 +13,7 @@ The mark is a mortarboard whose gold tassel ends in a candlestick.
 | `brand/logo-mark.svg` | The mark on its own, transparent |
 | `brand/app-icon.svg`, `brand/icon-1024.png` | App icon, mark on Ink |
 | `brand/store-icon-512.png` | dApp Store icon (512 x 512, opaque) |
+| `brand/store-banner-1200x600.png` | dApp Store banner (1200 x 600), made by `brand/tools/make-banner.js` |
 | `brand/wordmark-dark.svg` / `.png` | Mark and name on Ink, for READMEs, decks and social |
 | `brand/wordmark-light.svg` / `.png` | Mark and name on Paper |
 | `apps/mobile/assets/images/*` | Launcher icon, adaptive icon layers, monochrome icon, splash |
