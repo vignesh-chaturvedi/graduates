@@ -45,18 +45,20 @@ export function SettingsFeatureEntry() {
             </Pressable>
           </Link>
         ) : null}
-        <Link asChild href="/settings/cluster">
-          <Pressable accessibilityRole="button">
-            <Card className="gap-2 p-5">
-              <View className="flex-row items-center gap-2">
-                <Ionicons color={tintColor} name="server-outline" size={22} />
-                <Card.Title className="flex-1 text-xl font-bold">Cluster</Card.Title>
-                <Ionicons color={tintColor} name="chevron-forward" size={18} />
-              </View>
-              <Card.Description className="leading-relaxed">RPC and wallet authorization target.</Card.Description>
-            </Card>
-          </Pressable>
-        </Link>
+        {__DEV__ ? (
+          <Link asChild href="/settings/cluster">
+            <Pressable accessibilityRole="button">
+              <Card className="gap-2 p-5">
+                <View className="flex-row items-center gap-2">
+                  <Ionicons color={tintColor} name="server-outline" size={22} />
+                  <Card.Title className="flex-1 text-xl font-bold">Cluster</Card.Title>
+                  <Ionicons color={tintColor} name="chevron-forward" size={18} />
+                </View>
+                <Card.Description className="leading-relaxed">RPC and wallet authorization target.</Card.Description>
+              </Card>
+            </Pressable>
+          </Link>
+        ) : null}
         <ShellUiThemeSwitcher />
       </View>
       <Text className="w-full py-3 text-center text-muted">{`${appName} v${appVersion}`}</Text>

@@ -144,14 +144,35 @@ export const api = {
   seekerVerify: () => request<SeekerStatus>('POST', '/v1/seeker/verify', {}),
 }
 
-/** Plain words for errors from the API, the wallet or the network. */
+/**
+ * Plain words for errors from the API, the wallet or the network. Wallet errors arrive as Mobile
+ * Wallet Adapter codes (ERROR_WALLET_NOT_FOUND, -1 not authorized, -3 not signed) or as Java
+ * exceptions from the native module, so both the code and the message are read.
+ */
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) return e.message
-  const message = e instanceof Error ? e.message : String(e)
-  if (/ConnectionFailed|no wallet|not found.*wallet|ActivityNotFound/i.test(message)) {
-    return 'No wallet answered. Open a Solana wallet app on this phone and try again.'
+  const message = e instanceof Error ? e.message : typeof e === 'string' ? e : ''
+  const code = e !== null && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : ''
+  const text = `${code} ${message}`
+  if (/ERROR_WALLET_NOT_FOUND|no installed wallet|ActivityNotFound/i.test(text)) {
+    return 'No Solana wallet app was found on this phone. Install one, such as Phantom or Solflare, and try again.'
   }
-  if (/declin|reject|cancel|CancellationException|User denied/i.test(message))
-    return 'The wallet request was cancelled.'
-  return message.length > 160 ? `${message.slice(0, 157)}...` : message
+  if (code === '-3' || /ERROR_NOT_SIGNED|declin|reject|denied/i.test(text)) {
+    return 'You declined in your wallet, so nothing was signed.'
+  }
+  if (code === '-1' || /ERROR_AUTHORIZATION_FAILED|not authori[sz]ed|unauthori[sz]ed/i.test(text)) {
+    return 'The wallet did not approve Graduates. Try again and approve the request in your wallet.'
+  }
+  if (/cancel/i.test(text)) return 'The wallet closed before you approved. Try again when you are ready.'
+  if (/ConnectionFailed|ERROR_SESSION_CLOSED|session closed|websocket|without an active session/i.test(text)) {
+    return 'The wallet closed before it answered. Try again, and keep the wallet open until it asks you to approve.'
+  }
+  if (/timed out|timeout/i.test(text)) return 'The wallet took too long to answer. Try again.'
+  if (/network request failed|failed to fetch/i.test(text)) {
+    return 'Could not reach the network. Check your connection and try again.'
+  }
+  // Java class names (com.solana...ConnectionFailedException: ...) read as noise to players.
+  const clean = message.replace(/\b(?:[a-z][\w]*\.)+[A-Z]\w*(?:\$\w+)*:\s*/g, '').trim()
+  if (!clean) return 'Something went wrong. Try again.'
+  return clean.length > 160 ? `${clean.slice(0, 157)}...` : clean
 }

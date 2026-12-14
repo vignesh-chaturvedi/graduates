@@ -153,8 +153,9 @@ export function MeScreen() {
         <LinkRow label="Data sources" onPress={() => router.push('/me/sources')} />
         <LinkRow label="Privacy" onPress={() => router.push('/me/privacy')} />
         <LinkRow label="Terms" onPress={() => router.push('/me/terms')} />
-        <LinkRow label="Wallet and cluster" onPress={() => router.push('/wallet')} />
-        <LinkRow label="Wallet tools" onPress={() => router.push('/tools')} />
+        <LinkRow label="Wallet" onPress={() => router.push('/wallet')} />
+        {/* The template's signing playground is for developers only. */}
+        {__DEV__ ? <LinkRow label="Wallet tools" onPress={() => router.push('/tools')} /> : null}
         <LinkRow label="Settings" onPress={() => router.push('/settings')} />
       </Panel>
       <Attribution />
@@ -175,9 +176,7 @@ function AddWidgetRow() {
             .catch(() => setManual(true))
         }}
       />
-      {manual ? (
-        <Muted>Long-press your home screen, tap Widgets, and drag Graduates onto it.</Muted>
-      ) : null}
+      {manual ? <Muted>Long-press your home screen, tap Widgets, and drag Graduates onto it.</Muted> : null}
     </>
   )
 }

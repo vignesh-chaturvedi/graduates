@@ -17,8 +17,14 @@ const base = (p: T, family: string, size: number, color: string) => [
   p.style,
 ]
 
-export const Display = (p: T) => <Text {...p} style={base(p, fonts.display, 30, colors.paper)} />
-export const Title = (p: T) => <Text {...p} style={base(p, fonts.display, 22, colors.paper)} />
+// Headings stop growing at 1.3 times their size, so very large system fonts cannot push them out of
+// their cards; body text follows the system setting in full.
+export const Display = (p: T) => (
+  <Text maxFontSizeMultiplier={1.3} {...p} style={base(p, fonts.display, 30, colors.paper)} />
+)
+export const Title = (p: T) => (
+  <Text maxFontSizeMultiplier={1.3} {...p} style={base(p, fonts.display, 22, colors.paper)} />
+)
 export const Body = (p: T) => <Text {...p} style={base(p, fonts.body, 15, colors.paper)} />
 export const Strong = (p: T) => <Text {...p} style={base(p, fonts.bodySemiBold, 15, colors.paper)} />
 export const Muted = (p: T) => <Text {...p} style={base(p, fonts.body, 13, colors.mutedDark)} />
@@ -42,7 +48,12 @@ export function Pill({ text, color, filled }: { text: string; color: string; fil
         backgroundColor: filled ? color : 'transparent',
       }}
     >
-      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: filled ? colors.ink : color }}>{text}</Text>
+      <Text
+        maxFontSizeMultiplier={1.5}
+        style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: filled ? colors.ink : color }}
+      >
+        {text}
+      </Text>
     </View>
   )
 }

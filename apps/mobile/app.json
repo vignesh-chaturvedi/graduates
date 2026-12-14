@@ -96,6 +96,7 @@
     ],
     "scheme": "graduates",
     "slug": "graduates",
+    "version": "1.0.0",
     "userInterfaceStyle": "automatic",
     "web": {
       "favicon": "./assets/images/favicon.png",

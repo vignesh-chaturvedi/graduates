@@ -20,8 +20,17 @@ function Mark({ call, outcome }: { call: Call | null; outcome: Outcome | null })
   const voided = outcome === 'V' || outcome === null
   const bg = voided ? colors.lineDark : right ? colors.survive : colors.rug
   return (
-    <View style={{ width: 22, height: 22, borderRadius: 6, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-      <Strong size={13} color={colors.ink}>
+    <View
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: 6,
+        backgroundColor: bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Strong allowFontScaling={false} size={13} color={colors.ink}>
         {voided ? '-' : right ? '✓' : '✗'}
       </Strong>
     </View>
@@ -35,20 +44,34 @@ function houseLine(score: MyScore): string {
   return `Level with the House (${house})`
 }
 
-/** The image itself. Plain views and brand fonts, so the capture matches the app. */
+/**
+ * The image itself. Plain views and brand fonts, so the capture matches the app. It is a fixed
+ * square, so its text ignores the system font size; the app around it still scales.
+ */
 export function ShareCard({ cls, lock, score }: { cls: ClassView; lock: MyLock; score: MyScore }) {
   return (
     <View
       collapsable={false}
-      style={{ width: SIZE, height: SIZE, backgroundColor: colors.ink, borderRadius: 24, padding: 20, justifyContent: 'space-between' }}
+      style={{
+        width: SIZE,
+        height: SIZE,
+        backgroundColor: colors.ink,
+        borderRadius: 24,
+        padding: 20,
+        justifyContent: 'space-between',
+      }}
     >
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Label color={colors.royalLight}>Graduates</Label>
-        <Label>{utcDate(cls.opensAt)}</Label>
+        <Label allowFontScaling={false} color={colors.royalLight}>
+          Graduates
+        </Label>
+        <Label allowFontScaling={false}>{utcDate(cls.opensAt)}</Label>
       </View>
       <View style={{ gap: 2 }}>
-        <Title size={26}>Class {cls.id}</Title>
-        <Strong color={colors.gold}>
+        <Title allowFontScaling={false} size={26}>
+          Class {cls.id}
+        </Title>
+        <Strong allowFontScaling={false} color={colors.gold}>
           {score.correct} of 5 right, {score.points} points
         </Strong>
       </View>
@@ -59,11 +82,17 @@ export function ShareCard({ cls, lock, score }: { cls: ClassView; lock: MyLock; 
           return (
             <View key={c.mint} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Mark call={call} outcome={outcome} />
-              <Strong size={14} numberOfLines={1} style={{ flex: 1 }}>
+              <Strong allowFontScaling={false} size={14} numberOfLines={1} style={{ flex: 1 }}>
                 {c.symbol ?? 'Unnamed'}
               </Strong>
-              <Muted size={12}>{call ? `You ${callWord(call)}` : ''}</Muted>
-              <Mono size={12} color={outcome === 'S' ? colors.survive : outcome === 'R' ? colors.rug : colors.mutedDark}>
+              <Muted allowFontScaling={false} size={12}>
+                {call ? `You ${callWord(call)}` : ''}
+              </Muted>
+              <Mono
+                allowFontScaling={false}
+                size={12}
+                color={outcome === 'S' ? colors.survive : outcome === 'R' ? colors.rug : colors.mutedDark}
+              >
                 {outcome ? OUTCOME_WORD[outcome] : 'Pending'}
                 {c.result?.moon ? ', Moon' : ''}
               </Mono>
@@ -72,8 +101,12 @@ export function ShareCard({ cls, lock, score }: { cls: ClassView; lock: MyLock; 
         })}
       </View>
       <View style={{ gap: 2 }}>
-        <Body size={13}>{houseLine(score)}</Body>
-        <Muted size={11}>A new class every 12 hours on Solana Seeker. Powered by Coingecko API.</Muted>
+        <Body allowFontScaling={false} size={13}>
+          {houseLine(score)}
+        </Body>
+        <Muted allowFontScaling={false} size={11}>
+          A new class every 12 hours on Solana Seeker. Powered by Coingecko API.
+        </Muted>
       </View>
     </View>
   )
@@ -105,7 +138,14 @@ export function ShareResult({ cls, lock, score }: { cls: ClassView; lock: MyLock
       <Button kind="secondary" label="Share your result" onPress={() => setOpen(true)} />
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <View
-          style={{ flex: 1, backgroundColor: 'rgba(5, 6, 12, 0.92)', alignItems: 'center', justifyContent: 'center', padding: 20, gap: 16 }}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(5, 6, 12, 0.92)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            gap: 16,
+          }}
         >
           <View ref={card} collapsable={false}>
             <ShareCard cls={cls} lock={lock} score={score} />
