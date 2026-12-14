@@ -17,7 +17,7 @@ Status: live since Thu 10 Dec 2026. As of Mon 14 Dec 13:30 UTC the recorder has 
 5. The class settles 24 hours after it opens. A push brings the results, and the reveal shows each token's 24-hour price path, its outcome and your score against the House.
 6. While you wait: practice rounds on tokens that have already settled, the boards, the home-screen widget and the share card.
 
-## How it uses CoinGecko
+## How CoinGecko API is used
 
 Every card, House call and outcome comes from CoinGecko onchain data, read by the Worker on a schedule. The app only talks to the Graduates API and the wallet, and ships no key. The app's Data sources screen shows the same map.
 
@@ -33,6 +33,18 @@ Every card, House call and outcome comes from CoinGecko onchain data, read by th
 | `/onchain/networks/solana/pools/{pool}/liquidity_events` | Liquidity removals on PumpSwap and Meteora DAMM v2 pools | The outcome and the reveal markers |
 
 A token rugs when its price falls to 20% of its opening price or less, or when liquidity removals reach half of its opening liquidity; otherwise it survives. On a full day the recorder spends about 1,750 of the 3,000 daily credits.
+
+## How Solana Mobile is used
+
+- **Mobile Wallet Adapter**, through `@wallet-ui/react-native-kit` from the official `expo-kit-wallet` template. Every wallet step happens in the phone's own wallet app:
+  - **Sign in**: Sign In With Solana (`solana:signIn`) over a one-time nonce from the API, which checks the domain, address, nonce, times and the Ed25519 signature before opening a 30-day session. For a wallet without sign-in support, the adapter signs the same message with `signMessages`.
+  - **Lock**: the five calls are signed with `signMessages`. It is free and sends no transaction; the API verifies the signature and stores the calls before any outcome exists.
+  - **Seal** (optional): `signAndSendTransactions` sends the `seal` instruction to the Graduates ledger program on devnet, storing the SHA-256 of the signed lock. The app tops the wallet up with devnet SOL first.
+- **The ledger program** (Pinocchio, devnet): the oracle writes each class's slate hash when it opens and its outcomes when it settles, so a class and a player's seal can be checked on chain. See [On chain](#on-chain).
+- **Seeker Genesis Token**: after sign-in, the server checks the wallet's Genesis Tokens on mainnet with `@solana-mobile/skr-genesis-token` and places Seeker owners in the Seeker league, one entry per token.
+- **.skr names**: the server looks up a player's primary .skr name with `@solana-mobile/skr-domain` and shows it on the boards.
+- **The phone**: a push for each class and its results that opens the right screen, even from a closed app; a home-screen widget with the open class and your streak; haptics on every call; and the Android share sheet for the result card.
+- **dApp Store**: the listing text and images are in [docs/listing.md](docs/listing.md).
 
 ## The House
 
@@ -74,6 +86,8 @@ Powered by [Coingecko API](https://www.coingecko.com/en/api/). Onchain data from
 - A listing on the Solana dApp Store.
 
 ## Running it
+
+Every setting the project reads is listed, with placeholder values, in [.env.example](.env.example).
 
 ```bash
 # Rules
