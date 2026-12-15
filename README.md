@@ -8,6 +8,19 @@ Built for the Long Tail hackathon (CoinGecko API x Superteam), Seeker Mobile App
 
 Status: live since Thu 10 Dec 2026. As of Mon 14 Dec 13:30 UTC the recorder has caught 12,219 graduations from CoinGecko's stream, eight classes have opened on schedule (class 5 was skipped during a database outage on 12 Dec), six have settled with their outcomes written to devnet, and 627 practice cards have settled.
 
+## Screenshots
+
+From the release build on 15 Dec 2026, with real classes:
+
+<p>
+  <img src="docs/screenshots/class-deck.png" width="250" alt="A card in class 10: a fresh graduate with its CoinGecko evidence and the House's call">
+  <img src="docs/screenshots/locked.png" width="250" alt="Five calls locked with a wallet signature; results 24 hours after the class opened">
+  <img src="docs/screenshots/results.png" width="250" alt="Class 8's results: each token's 24-hour price path, its outcome and whether the House was right">
+</p>
+<img src="docs/screenshots/widget.png" width="360" alt="The home-screen widget after a lock: class 10, three Survive and two Rug, results Wed 06:30">
+
+A card in class 10, five calls locked, class 8's results, and the home-screen widget after the lock.
+
 ## Try it
 
 1. Install the APK from [Releases](https://github.com/vignesh-chaturvedi/graduates/releases) on an Android phone with a Solana wallet app, such as Phantom, Solflare, or Seed Vault on a Seeker.
