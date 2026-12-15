@@ -122,3 +122,7 @@ cd apps/mobile && npm install && npx expo start --dev-client
 ```
 
 Push notifications use Firebase. Expo cloud builds read `google-services.json` from the `GOOGLE_SERVICES_JSON` file variable; local builds need a copy in `apps/mobile/`, which git ignores.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The app in `apps/mobile` started from Solana Mobile's `expo-kit-wallet` template, whose files keep their Apache License 2.0 ([apps/mobile/LICENSE](apps/mobile/LICENSE)). The site's Fraunces typeface is under the SIL Open Font License ([site/public/fonts/OFL.txt](site/public/fonts/OFL.txt)).
