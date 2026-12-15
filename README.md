@@ -30,6 +30,11 @@ A card in class 10, five calls locked, class 8's results, and the home-screen wi
 5. The class settles 24 hours after it opens. A push brings the results, and the reveal shows each token's 24-hour price path, its outcome and your score against the House.
 6. While you wait: practice rounds on tokens that have already settled, the boards, the home-screen widget and the share card.
 
+Wallets, as tested on a phone on 15 Dec 2026:
+
+- **Sign in and lock** work with Phantom, Solflare and Fake Wallet as installed. Both are free message signatures, and the app asks wallets for mainnet, so no wallet setting is needed. Wallets see the app as `graduates.vigneshchaturvedi.workers.dev`, verified through Digital Asset Links.
+- **The seal** (optional) is a devnet transaction, so the wallet has to be on devnet. Solflare with its network set to Devnet seals. Phantom 26.46 asks for Testnet Mode and then drops the devnet transaction, so seal from another wallet. Fake Wallet makes a new account for every connection, so it cannot seal a lock it signed in an earlier connection.
+
 ## How CoinGecko API is used
 
 Every card, House call and outcome comes from CoinGecko onchain data, read by the Worker on a schedule. The app only talks to the Graduates API and the wallet, and ships no key. The app's Data sources screen shows the same map.
