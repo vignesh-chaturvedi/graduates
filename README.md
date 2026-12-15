@@ -2,6 +2,8 @@
 
 # Graduates
 
+**Download:** [graduates-1.0.0.apk](https://github.com/vignesh-chaturvedi/graduates/releases/download/v1.0.0/graduates-1.0.0.apk) from the [v1.0.0 release](https://github.com/vignesh-chaturvedi/graduates/releases/tag/v1.0.0), for Android 7.0 or later.
+
 A game for Solana phones. Every 12 hours, Graduates serves a class of five tokens that just graduated from a Solana launchpad. You call each one Survive or Rug, lock your calls with a wallet signature, and get the result 24 hours later, settled by CoinGecko data. Seeker owners, verified by their Seeker Genesis Token, also rank in a league of their own.
 
 Built for the Long Tail hackathon (CoinGecko API x Superteam), Seeker Mobile Apps track. The app starts from the official solana-mobile `expo-kit-wallet` template; everything else in this repository was written from 9 Dec 2026.
