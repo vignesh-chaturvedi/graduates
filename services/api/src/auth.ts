@@ -8,11 +8,13 @@ import {
   base58Decode,
   base58Encode,
   fromBase64,
+  fromBase64Url,
   isAddress,
   isoSec,
   multiplierAt,
   parseLockMessage,
   parseSignInMessage,
+  type SignInFields,
   sha256,
   slateTag,
   toHex,
@@ -127,6 +129,21 @@ export async function createSession(DB: D1Database, wallet: string, now: number)
 export type SignInBody = { address?: unknown; signedMessage?: unknown; signature?: unknown };
 
 /**
+ * The signed Sign In With Solana message inside signedMessage. Usually the bytes are the message
+ * itself. A wallet that signs without returning the message (Phantom) leaves the wallet adapter to
+ * hand back the text it built, base64url-encoded, which the app then encodes once more; that layer
+ * is unwrapped here. The signature is always checked over the inner message bytes.
+ */
+export function readSignInMessage(bytes: Uint8Array): { bytes: Uint8Array; fields: SignInFields } | null {
+  const text = new TextDecoder().decode(bytes);
+  const fields = parseSignInMessage(text);
+  if (fields) return { bytes, fields };
+  const inner = fromBase64Url(text.trim());
+  const innerFields = inner ? parseSignInMessage(new TextDecoder().decode(inner)) : null;
+  return inner && innerFields ? { bytes: inner, fields: innerFields } : null;
+}
+
+/**
  * Verifies the output of solana:signIn (or signMessages over the same text): the message is a
  * sign-in for our domain and this address, carries a fresh nonce we issued, is within its time
  * bounds, and the Ed25519 signature checks out. Then the nonce is burned and a session created.
@@ -139,15 +156,16 @@ export async function signIn(
 ): Promise<{ ok: true; session: SessionResponse } | Failure> {
   const address = typeof body.address === 'string' ? body.address : '';
   if (!isAddress(address)) return fail(400, 'bad_address', 'address must be a Solana address');
-  const messageBytes = typeof body.signedMessage === 'string' ? fromBase64(body.signedMessage) : null;
-  if (!messageBytes || messageBytes.length === 0 || messageBytes.length > 4096) {
+  const outer = typeof body.signedMessage === 'string' ? fromBase64(body.signedMessage) : null;
+  if (!outer || outer.length === 0 || outer.length > 4096) {
     return fail(400, 'bad_message', 'signedMessage must be the signed bytes in base64');
   }
   const signature = decodeSignature(body.signature);
   if (!signature) return fail(400, 'bad_signature', 'signature must be 64 bytes in base58 or base64');
 
-  const fields = parseSignInMessage(new TextDecoder().decode(messageBytes));
-  if (!fields) return fail(400, 'bad_message', 'not a Sign In With Solana message');
+  const read = readSignInMessage(outer);
+  if (!read) return fail(400, 'bad_message', 'not a Sign In With Solana message');
+  const { bytes: messageBytes, fields } = read;
   if (!isOurSignInDomain(fields.domain, domain)) return fail(401, 'wrong_domain', `sign-in domain must be ${domain}`);
   if (fields.address !== address) return fail(401, 'wrong_address', 'the message is for a different address');
   if (!fields.nonce) return fail(401, 'no_nonce', 'the message has no nonce');

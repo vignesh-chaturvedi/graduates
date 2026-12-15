@@ -116,6 +116,14 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
+/** Base64url (RFC 4648, section 5), with or without padding. */
+export function fromBase64Url(text: string): Uint8Array | null {
+  const bare = text.replace(/=+$/, '');
+  if (bare.length === 0 || !/^[A-Za-z0-9_-]+$/.test(bare)) return null;
+  const b64 = bare.replace(/-/g, '+').replace(/_/g, '/');
+  return fromBase64(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+}
+
 export function fromBase64(b64: string): Uint8Array | null {
   try {
     const s = atob(b64);

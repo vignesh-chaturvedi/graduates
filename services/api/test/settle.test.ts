@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeSignature, verifyEd25519 } from '../src/auth';
+import { decodeSignature, readSignInMessage, verifyEd25519 } from '../src/auth';
 import { parseTopHolders } from '../src/classes';
 import { evaluateWindow, parseOhlcv, parseRemovals, pricePath, type Candle } from '../src/settle';
 import ohlcvFixture from './fixtures/ohlcv.json';
@@ -152,5 +152,37 @@ describe('signatures', () => {
     });
     expect(await verifyEd25519(publicKey, utf8(lock), sig)).toBe(false);
     expect(decodeSignature('short')).toBeNull();
+  });
+});
+
+describe('readSignInMessage', () => {
+  const text = buildSignInMessage({
+    domain: 'graduates.vigneshchaturvedi.workers.dev',
+    address: '6dnrnBSkb9fs93ZYXkBtyLQ4q3BcCZvLh3EALkec5nQE',
+    statement: 'Sign in to Graduates to lock your calls.',
+    uri: 'https://graduates.vigneshchaturvedi.workers.dev',
+    version: '1',
+    chainId: 'solana:mainnet',
+    nonce: 'a1b2c3d4e5f60718',
+    issuedAt: '2026-12-15T04:12:00.000Z',
+  });
+
+  it('reads the message bytes as they are', () => {
+    const read = readSignInMessage(utf8(text));
+    expect(read?.fields.domain).toBe('graduates.vigneshchaturvedi.workers.dev');
+    expect(new TextDecoder().decode(read!.bytes)).toBe(text);
+  });
+
+  it('unwraps the base64url text a wallet adapter returns when the wallet signs without echoing the message', () => {
+    // What the adapter builds for Phantom: base64url, no padding. The app sends those characters as bytes.
+    const b64url = toBase64(utf8(text)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const read = readSignInMessage(utf8(b64url));
+    expect(read?.fields.nonce).toBe('a1b2c3d4e5f60718');
+    expect(new TextDecoder().decode(read!.bytes)).toBe(text);
+  });
+
+  it('rejects anything that is not a sign-in message either way', () => {
+    expect(readSignInMessage(utf8('hello'))).toBeNull();
+    expect(readSignInMessage(utf8(toBase64(utf8('not a sign-in message'))))).toBeNull();
   });
 });
