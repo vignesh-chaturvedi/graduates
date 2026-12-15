@@ -102,6 +102,7 @@ export function useSources() {
 // Sign in
 
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/
+const BASE64URL = /^[A-Za-z0-9_-]{16,}$/
 
 /**
  * Mobile Wallet Adapter returns sign-in results as base64 strings, and @wallet-ui/react-native-kit
@@ -112,6 +113,11 @@ function walletBytesAsBase64(bytes: Uint8Array, rawLength?: number): string {
   if (rawLength !== undefined && bytes.length === rawLength) return toBase64(bytes)
   const text = new TextDecoder().decode(bytes)
   if (bytes.length % 4 === 0 && BASE64.test(text)) return text
+  // Wallets that sign without echoing the message get it back from the adapter as base64url text.
+  if (BASE64URL.test(text)) {
+    const b64 = text.replace(/-/g, '+').replace(/_/g, '/')
+    return b64 + '='.repeat((4 - (b64.length % 4)) % 4)
+  }
   return toBase64(bytes)
 }
 
@@ -125,6 +131,9 @@ export function useSignIn() {
   return useMutation({
     mutationFn: async () => {
       const { nonce } = await api.nonce('signin')
+      // Start from a clean connection. A token kept from an earlier attempt makes the wallet adapter
+      // reauthorize silently, which skips the sign-in step (seen with Phantom after a failed try).
+      await wallet.disconnect().catch(() => undefined)
       const now = new Date()
       // Domain, uri and chain match what the wallet was told (wallet-identity.ts); wallets compare them.
       const out = await wallet.signIn({
@@ -245,6 +254,9 @@ export function useLock(cls: ClassView | null) {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['class'] })
+      // Me (streak, history) and the boards change with a lock too.
+      void qc.invalidateQueries({ queryKey: queryKeys.me })
+      void qc.invalidateQueries({ queryKey: queryKeys.boards })
       void refreshWidgets().catch(() => undefined)
     },
   })
@@ -325,12 +337,32 @@ export function useSeal(cls: ClassView | null) {
       )
       // Sign-in and locks ask wallets for mainnet; the seal opens its own session on devnet, so the
       // wallet sends it there. The wallet must be on devnet for this (Phantom: Testnet Mode).
-      const [sent] = await transact(async (mwa) => {
-        const auth = await mwa.authorize({ chain: SEAL_CHAIN, identity: WALLET_IDENTITY })
-        const mine = auth.accounts.some((a) => addressFromBase64(a.address) === account.address)
-        if (!mine) throw new Error('Seal with the same wallet account you locked with.')
-        return await mwa.signAndSendTransactions({ minContextSlot: Number(minContextSlot), transactions: [message] })
-      })
+      let requested = false
+      let sent: Uint8Array | undefined
+      try {
+        ;[sent] = await transact(async (mwa) => {
+          const auth = await mwa.authorize({ chain: SEAL_CHAIN, identity: WALLET_IDENTITY })
+          const mine = auth.accounts.some((a) => addressFromBase64(a.address) === account.address)
+          if (!mine) {
+            throw new Error(
+              'Your wallet gave a different account on devnet, so it cannot seal this lock. Seal from the account you locked with.',
+            )
+          }
+          requested = true
+          return await mwa.signAndSendTransactions({ minContextSlot: Number(minContextSlot), transactions: [message] })
+        })
+      } catch (e) {
+        // A wallet can send the transaction and still lose the connection back to the app (Solflare
+        // did, after its backup reminder). Look on chain before calling the seal failed.
+        if (requested) {
+          for (let i = 0; i < 6; i += 1) {
+            await sleep(2500)
+            const res = await api.seal(cls.id, {}).catch(() => null)
+            if (res && 'lock' in res) return res.lock
+          }
+        }
+        throw e
+      }
       if (!sent) throw new Error('The wallet sent no transaction. Try again.')
       const signature = getBase58Decoder().decode(sent)
       // The transaction is out; a brief RPC outage while it lands should not read as a failed seal.
@@ -344,6 +376,9 @@ export function useSeal(cls: ClassView | null) {
       }
       throw new Error('The seal was sent but has not landed yet. Pull to refresh in a minute.')
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['class'] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['class'] })
+      void qc.invalidateQueries({ queryKey: queryKeys.me })
+    },
   })
 }
