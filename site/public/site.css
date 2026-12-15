@@ -80,6 +80,8 @@ section { padding: 56px 0; border-top: 1px solid var(--line); }
   background: var(--royal); color: #fff; font-weight: 600; font-size: 15px;
 }
 .button { display: inline-block; padding: 11px 18px; border-radius: 14px; font-weight: 600; font-size: 15px; text-decoration: none; }
+.button.primary { background: var(--royal); color: var(--paper); }
+.button.primary:hover { background: var(--royal-light); }
 .button.ghost { border: 1px solid var(--line); color: var(--paper); }
 .button.ghost:hover { border-color: var(--royal-light); }
 

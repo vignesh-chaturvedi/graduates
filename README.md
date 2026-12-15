@@ -23,7 +23,7 @@ A card in class 10, five calls locked, class 8's results, and the home-screen wi
 
 ## Try it
 
-1. Install the APK from [Releases](https://github.com/vignesh-chaturvedi/graduates/releases) on an Android phone with a Solana wallet app, such as Phantom, Solflare, or Seed Vault on a Seeker.
+1. Download [graduates-1.0.0.apk](https://github.com/vignesh-chaturvedi/graduates/releases/download/v1.0.0/graduates-1.0.0.apk) from the [v1.0.0 release](https://github.com/vignesh-chaturvedi/graduates/releases/tag/v1.0.0) onto an Android phone with a Solana wallet app, such as Phantom, Solflare, or Seed Vault on a Seeker, and install it.
 2. Class shows the open class: five tokens, each with the CoinGecko evidence taken when the class opened. Swipe right for Survive and left for Rug, or use the buttons.
 3. Sign in and lock: one Sign In With Solana prompt, then one message signature. Neither is a transaction, and neither costs anything.
 4. Optional: Seal on Solana writes the lock's hash to the ledger program on devnet. The app tops the wallet up with devnet SOL first.
