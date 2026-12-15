@@ -4,6 +4,7 @@
 import type { ClassRow } from './classes';
 import {
   SIGN_IN_DOMAIN,
+  isOurSignInDomain,
   base58Decode,
   base58Encode,
   fromBase64,
@@ -147,7 +148,7 @@ export async function signIn(
 
   const fields = parseSignInMessage(new TextDecoder().decode(messageBytes));
   if (!fields) return fail(400, 'bad_message', 'not a Sign In With Solana message');
-  if (fields.domain !== domain) return fail(401, 'wrong_domain', `sign-in domain must be ${domain}`);
+  if (!isOurSignInDomain(fields.domain, domain)) return fail(401, 'wrong_domain', `sign-in domain must be ${domain}`);
   if (fields.address !== address) return fail(401, 'wrong_address', 'the message is for a different address');
   if (!fields.nonce) return fail(401, 'no_nonce', 'the message has no nonce');
   const issuedAt = parseTime(fields.issuedAt);

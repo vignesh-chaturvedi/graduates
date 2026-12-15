@@ -317,6 +317,10 @@ function LockedPanel({ cls, lock }: { cls: ClassView; lock: MyLock }) {
               Writes a hash of your signed calls to the Graduates program on devnet, so anyone can check them later. If
               your wallet has no devnet SOL, a little is sent to it first.
             </Body>
+            <Muted>
+              Your wallet has to be on devnet for this one step: in Phantom, turn on Testnet Mode; in Solflare, switch
+              the network to Devnet. Your lock does not need it.
+            </Muted>
             {seal.error ? <ErrorBox message={errorText(seal.error)} /> : null}
             <Button kind="secondary" label="Seal on Solana" busy={seal.isPending} onPress={() => seal.mutate(lock)} />
           </>

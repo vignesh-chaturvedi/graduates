@@ -175,6 +175,18 @@ export function parseSignInMessage(text: string): SignInFields | null {
   return out;
 }
 
-/** The domain the app puts in its sign-in requests. */
-export const SIGN_IN_DOMAIN = 'graduates';
+/**
+ * The app's web address. Wallets show it as the app's identity, Phantom refuses identities that are
+ * not https, and the site publishes the app's Digital Asset Links there.
+ */
+export const APP_ORIGIN = 'https://graduates.vigneshchaturvedi.workers.dev';
+/** The domain the app puts in its sign-in requests: the host of APP_ORIGIN, as wallets expect. */
+export const SIGN_IN_DOMAIN = 'graduates.vigneshchaturvedi.workers.dev';
+/** Sign-in domains earlier builds used. The API still accepts them, so those builds keep working. */
+export const LEGACY_SIGN_IN_DOMAINS: readonly string[] = ['graduates'];
+
+/** True when a sign-in message's domain is ours: the current one, or one an earlier build used. */
+export function isOurSignInDomain(domain: string | undefined, expected: string = SIGN_IN_DOMAIN): boolean {
+  return domain !== undefined && (domain === expected || LEGACY_SIGN_IN_DOMAINS.includes(domain));
+}
 export const SIGN_IN_STATEMENT = 'Sign in to Graduates to lock your calls. This costs nothing and sends no transaction.';

@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
+  APP_ORIGIN,
+  LEGACY_SIGN_IN_DOMAINS,
+  SIGN_IN_DOMAIN,
+  isOurSignInDomain,
   base58Decode,
   base58Encode,
   buildLockMessage,
@@ -204,5 +208,21 @@ describe('ledger layouts', () => {
     expect(base58Encode(seal.player)).toBe(WALLET);
     expect(seal).toMatchObject({ classId: 14, sealedAt: 150 });
     expect(toHex(seal.lockHash)).toBe(toHex(hash));
+  });
+});
+
+describe('sign-in domain', () => {
+  it('is the host of the app origin, which wallets check against the identity', () => {
+    expect(new URL(APP_ORIGIN).protocol).toBe('https:');
+    expect(new URL(APP_ORIGIN).host).toBe(SIGN_IN_DOMAIN);
+  });
+
+  it('accepts the current domain and the ones earlier builds used, and nothing else', () => {
+    expect(isOurSignInDomain(SIGN_IN_DOMAIN)).toBe(true);
+    for (const d of LEGACY_SIGN_IN_DOMAINS) expect(isOurSignInDomain(d)).toBe(true);
+    expect(isOurSignInDomain('graduates')).toBe(true);
+    expect(isOurSignInDomain('evil.example')).toBe(false);
+    expect(isOurSignInDomain(undefined)).toBe(false);
+    expect(isOurSignInDomain('custom.example', 'custom.example')).toBe(true);
   });
 });

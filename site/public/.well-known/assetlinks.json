@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.graduates.mobile",
+      "sha256_cert_fingerprints": ["D7:B4:DE:E0:94:98:37:6D:83:5E:8C:5E:02:7B:AA:B1:4A:9A:2B:91:41:5E:D5:46:E2:75:E1:9A:66:45:65:22"]
+    }
+  }
+]

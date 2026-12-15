@@ -2,6 +2,7 @@
 // message, and seal the lock on devnet. Every wallet request goes through Mobile Wallet Adapter.
 
 import {
+  APP_ORIGIN,
   LEDGER_PROGRAM_ID,
   SIGN_IN_DOMAIN,
   SIGN_IN_STATEMENT,
@@ -23,23 +24,22 @@ import {
   AccountRole,
   address,
   appendTransactionMessageInstruction,
-  assertIsTransactionMessageWithSingleSendingSigner,
   createTransactionMessage,
+  getAddressDecoder,
   getAddressEncoder,
   getBase58Decoder,
+  getBase64Encoder,
   getProgramDerivedAddress,
   pipe,
-  setTransactionMessageFeePayerSigner,
+  setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash,
-  signAndSendTransactionMessageWithSigners,
   type Instruction,
 } from '@solana/kit'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import * as Linking from 'expo-linking'
+import { transact, useMobileWallet } from '@wallet-ui/react-native-kit'
 
 import { $session, api, ApiError, setSession, useSession } from '@/features/api/api'
-import { useAppCluster } from '@/features/cluster/data-access/cluster-provider'
+import { SEAL_CHAIN, WALLET_CHAIN, WALLET_IDENTITY } from '@/features/core/data-access/wallet-identity'
 import { forgetPushOnSignOut } from '@/features/push/data-access'
 import { rememberRegistered } from '@/features/push/push'
 import { clearWidgetData } from '@/widget/widget-data'
@@ -121,18 +121,18 @@ function walletBytesAsBase64(bytes: Uint8Array, rawLength?: number): string {
  */
 export function useSignIn() {
   const wallet = useMobileWallet()
-  const { cluster } = useAppCluster()
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async () => {
       const { nonce } = await api.nonce('signin')
       const now = new Date()
+      // Domain, uri and chain match what the wallet was told (wallet-identity.ts); wallets compare them.
       const out = await wallet.signIn({
         domain: SIGN_IN_DOMAIN,
         statement: SIGN_IN_STATEMENT,
-        uri: Linking.createURL('/'),
+        uri: APP_ORIGIN,
         version: '1',
-        chainId: cluster.id,
+        chainId: WALLET_CHAIN,
         nonce,
         issuedAt: now.toISOString(),
         expirationTime: new Date(now.getTime() + 5 * 60_000).toISOString(),
@@ -277,6 +277,11 @@ async function sealInstruction(classId: number, player: string, lockHashHex: str
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** A wallet account address, which Mobile Wallet Adapter sends in base64, as a Solana address. */
+function addressFromBase64(encoded: string): string {
+  return getAddressDecoder().decode(getBase64Encoder().encode(encoded))
+}
+
 /**
  * Optional: writes the lock's hash to the ledger program on devnet from the player's wallet.
  * Tops the wallet up from the drip when it cannot pay the rent, then waits for the API to confirm.
@@ -311,16 +316,23 @@ export function useSeal(cls: ClassView | null) {
         context: { slot: minContextSlot },
         value: latestBlockhash,
       } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send()
-      const signer = wallet.getTransactionSigner(account.address, minContextSlot)
       const ix = await sealInstruction(cls.id, account.address, lock.lockHash)
-      const tx = pipe(
+      const message = pipe(
         createTransactionMessage({ version: 0 }),
-        (m) => setTransactionMessageFeePayerSigner(signer, m),
+        (m) => setTransactionMessageFeePayer(account.address, m),
         (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
         (m) => appendTransactionMessageInstruction(ix, m),
       )
-      assertIsTransactionMessageWithSingleSendingSigner(tx)
-      const signature = getBase58Decoder().decode(await signAndSendTransactionMessageWithSigners(tx))
+      // Sign-in and locks ask wallets for mainnet; the seal opens its own session on devnet, so the
+      // wallet sends it there. The wallet must be on devnet for this (Phantom: Testnet Mode).
+      const [sent] = await transact(async (mwa) => {
+        const auth = await mwa.authorize({ chain: SEAL_CHAIN, identity: WALLET_IDENTITY })
+        const mine = auth.accounts.some((a) => addressFromBase64(a.address) === account.address)
+        if (!mine) throw new Error('Seal with the same wallet account you locked with.')
+        return await mwa.signAndSendTransactions({ minContextSlot: Number(minContextSlot), transactions: [message] })
+      })
+      if (!sent) throw new Error('The wallet sent no transaction. Try again.')
+      const signature = getBase58Decoder().decode(sent)
       // The transaction is out; a brief RPC outage while it lands should not read as a failed seal.
       for (let i = 0; i < 20; i += 1) {
         const res = await api.seal(cls.id, { signature }).catch((e: unknown) => {

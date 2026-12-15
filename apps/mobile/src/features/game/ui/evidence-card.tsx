@@ -116,7 +116,8 @@ export function EvidenceCard({
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <Pill text={`House: ${callWord(card.house)}`} color={callColor(card.house)} />
-        <Pill text={`GT Score ${typeof e.gtScore === 'number' ? Math.round(e.gtScore) : 'n/a'}`} color={colors.gold} />
+        {/* Rounded down: the House needs 75 or more, so a 74.5 must read 74, never 75 beside a Rug call. */}
+        <Pill text={`GT Score ${typeof e.gtScore === 'number' ? Math.floor(e.gtScore) : 'n/a'}`} color={colors.gold} />
         {myCall ? <Pill text={`You: ${callWord(myCall)}`} color={callColor(myCall)} filled /> : null}
       </View>
       <SubScores details={e.gtDetails} />
