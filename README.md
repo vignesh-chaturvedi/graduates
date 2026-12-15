@@ -6,7 +6,7 @@ A game for Solana phones. Every 12 hours, Graduates serves a class of five token
 
 Built for the Long Tail hackathon (CoinGecko API x Superteam), Seeker Mobile Apps track. The app starts from the official solana-mobile `expo-kit-wallet` template; everything else in this repository was written from 9 Dec 2026.
 
-Status: live since Thu 10 Dec 2026. As of Mon 14 Dec 13:30 UTC the recorder has caught 12,219 graduations from CoinGecko's stream, eight classes have opened on schedule (class 5 was skipped during a database outage on 12 Dec), six have settled with their outcomes written to devnet, and 627 practice cards have settled.
+Status: live since Thu 10 Dec 2026. As of Tue 15 Dec 04:40 UTC the recorder has caught 13,728 graduations from CoinGecko's stream, nine classes have opened on schedule (class 5 was skipped during a database outage on 12 Dec), seven have settled with their outcomes written to devnet, and 738 practice cards have settled.
 
 ## Screenshots
 
@@ -66,7 +66,7 @@ A token rugs when its price falls to 20% of its opening price or less, or when l
 
 ## The House
 
-The House calls Survive when a token's GT Score is 75 or more as the class opens, and Rug otherwise. It has been easy to beat so far: over classes 1 to 7 it called Rug on 29 of 30 cards and was right on 12. On 627 settled practice cards the GT Score barely separated survivors from rugs; the House was right 55% of the time, about what calling Rug on every card gets. Reading the rest of the evidence (liquidity, traders, holder concentration, the price since the first hour) is how players beat it.
+The House calls Survive when a token's GT Score is 75 or more as the class opens, and Rug otherwise. It has been easy to beat so far: over classes 1 to 8 it called Rug on 33 of 35 cards and was right on 14. On 738 settled practice cards the GT Score barely separated survivors from rugs; the House was right 54% of the time, about what calling Rug on every card gets. Reading the rest of the evidence (liquidity, traders, holder concentration, the price since the first hour) is how players beat it.
 
 ## Repository
 
