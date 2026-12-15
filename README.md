@@ -8,6 +8,11 @@ Built for the Long Tail hackathon (CoinGecko API x Superteam), Seeker Mobile App
 
 Status: live since Thu 10 Dec 2026. As of Tue 15 Dec 04:40 UTC the recorder has caught 13,728 graduations from CoinGecko's stream, nine classes have opened on schedule (class 5 was skipped during a database outage on 12 Dec), seven have settled with their outcomes written to devnet, and 738 practice cards have settled.
 
+## Demo
+
+- [Watch the 2:28 demo](https://youtu.be/oX2brUK0aMQ): a new class, reading a card, the wallet flow, the House and the 24-hour result.
+- [Unedited screen recording of the wallet flow](https://youtu.be/TC8olimKpbk) (34 seconds): five calls, Sign In With Solana and a signed lock with Solana Mobile's Fake Wallet, recorded on an Android phone running v1.0.0.
+
 ## Screenshots
 
 From the release build on 15 Dec 2026, with real classes:
